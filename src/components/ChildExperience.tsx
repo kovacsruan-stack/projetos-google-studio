@@ -148,7 +148,7 @@ export function ChildExperience({
     <div className="min-h-screen bg-[#FFFDF9] text-slate-900 flex flex-col">
       {/* Top Bar Infantil limpa: 3 zonas sem acesso administrativo direto */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-amber-200/70 px-4 sm:px-6 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 sm:gap-8">
+        <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-2 sm:gap-8">
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap">
               Rotina Mágica
