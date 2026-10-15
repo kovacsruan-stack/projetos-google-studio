@@ -195,14 +195,21 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/demo-session', async (_req: Request, res: Response) => {
+  // A sessão de demonstração expõe dados compartilhados e deve ficar indisponível em produção.
+  if (process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true') {
+    res.status(404).json({ error: 'A demonstração pública está desativada.' });
+    return;
+  }
+
   try {
     const result = await dbStore.transact((db) => {
-      const demoFamily = db.families.find((f) => f.id === 'fam-oliveira-01') || db.families[0];
+      // Nunca use a primeira família do banco como fallback: ela pode ser uma conta real.
+      const demoFamily = db.families.find((f) => f.id === 'fam-oliveira-01');
       if (!demoFamily) {
         throw new Error('Família de demonstração não encontrada.');
       }
       const token = crypto.randomBytes(32).toString('hex');
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
       db.sessions.push({ token, familyId: demoFamily.id, expiresAt });
       return { token, familyId: demoFamily.id };
     });
@@ -224,35 +231,13 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res:
   res.json({ ok: true });
 });
 
-app.post('/api/auth/recover-password', async (req: Request, res: Response) => {
-  try {
-    const { email, newPassword } = req.body as Record<string, string>;
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      res.status(400).json({ error: 'Informe um e-mail válido para redefinir a senha.' });
-      return;
-    }
-    if (!newPassword || newPassword.length < 6) {
-      res.status(400).json({ error: 'A nova senha deve possuir no mínimo 6 caracteres.' });
-      return;
-    }
-
-    await dbStore.transact((db) => {
-      const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
-      if (!family) {
-        throw new Error('Nenhuma conta familiar encontrada para o e-mail informado.');
-      }
-      family.passwordHash = hashPassword(newPassword);
-    });
-
-    res.json({
-      ok: true,
-      message: 'Senha atualizada com sucesso. Você já pode entrar com a nova senha.'
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erro ao recuperar senha.';
-    res.status(400).json({ error: message });
-  }
+app.post('/api/auth/recover-password', (_req: Request, res: Response) => {
+  // Não é seguro redefinir uma senha apenas com o e-mail e a nova senha.
+  // Reativar este fluxo somente quando houver token de uso único, expiração e entrega
+  // por um canal verificado (por exemplo, e-mail). Não revelar se a conta existe.
+  res.status(501).json({
+    error: 'A recuperação segura de senha ainda não está configurada. Entre em contato com o suporte.'
+  });
 });
 
 app.post('/api/auth/verify-pin', requireAuth, (req: AuthenticatedRequest, res: Response) => {
