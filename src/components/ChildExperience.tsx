@@ -44,7 +44,7 @@ export function ChildExperience({
 
   if (!currentChild) {
     return (
-      <div className="min-h-screen bg-amber-50/40 flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-screen bg-amber-50/40 flex flex-col items-center justify-center p-4 sm:p-6 text-center">
         <div className="max-w-md bg-white border border-slate-200 rounded-3xl p-8">
           <h1 className="text-2xl font-bold text-slate-900 mb-2">Nenhum perfil infantil ativo</h1>
           <p className="text-sm text-slate-600 mb-6">
@@ -148,7 +148,7 @@ export function ChildExperience({
     <div className="min-h-screen bg-[#FFFDF9] text-slate-900 flex flex-col">
       {/* Top Bar Infantil limpa: 3 zonas sem acesso administrativo direto */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-amber-200/70 px-4 sm:px-6 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 sm:gap-8">
+        <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-2 sm:gap-8">
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap">
               Rotina Mágica
@@ -365,7 +365,7 @@ export function ChildExperience({
                   return (
                     <article
                       key={mission.id}
-                      className={`rounded-3xl border p-6 flex flex-col justify-between gap-5 transition-colors ${
+                      className={`rounded-3xl border p-4 sm:p-6 flex flex-col justify-between gap-5 transition-colors ${
                         isApproved
                           ? 'bg-emerald-50/50 border-emerald-200'
                           : isPending
@@ -468,7 +468,7 @@ export function ChildExperience({
                 return (
                   <article
                     key={reward.id}
-                    className="bg-white border border-slate-200 rounded-3xl p-6 flex flex-col justify-between gap-5"
+                    className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-5"
                   >
                     <div className="flex items-start gap-4">
                       <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0">
@@ -521,7 +521,7 @@ export function ChildExperience({
 
             {/* Histórico de Pedidos da Criança */}
             {childRedemptions.length > 0 && (
-              <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 space-y-4">
                 <h3 className="text-base font-bold text-slate-900">
                   Meus Pedidos de Recompensa
                 </h3>

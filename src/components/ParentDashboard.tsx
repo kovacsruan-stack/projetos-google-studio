@@ -293,8 +293,8 @@ export function ParentDashboard({
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Top Bar Contract: 3 zonas */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 py-3 sm:py-4">
+        <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-3 sm:gap-8">
           <a
             href="#overview"
             onClick={(e) => {
@@ -380,7 +380,7 @@ export function ParentDashboard({
       </header>
 
       {/* Workspace Principal: Sidebar + Conteúdo */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8">
         {/* Sidebar Administrativa */}
         <aside className="lg:col-span-3 space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
@@ -638,7 +638,7 @@ export function ParentDashboard({
               </div>
 
               {/* Fila de Aprovação de Missões */}
-              <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-lg font-bold text-slate-900 font-display">
@@ -727,7 +727,7 @@ export function ParentDashboard({
               </section>
 
               {/* Resumo por Criança e Progresso */}
-              <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-bold text-slate-900 font-display">
                     Acompanhamento por Perfil Infantil
@@ -823,7 +823,7 @@ export function ParentDashboard({
               {/* Formulário de Cadastro / Edição */}
               <form
                 onSubmit={handleChildSubmit}
-                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5"
+                className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5"
               >
                 <h2 className="text-base font-bold text-slate-900">
                   {editingChildId ? 'Editar Perfil Infantil' : 'Novo Perfil Infantil'}
@@ -915,7 +915,7 @@ export function ParentDashboard({
               </form>
 
               {/* Lista de Perfis */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <h2 className="text-base font-bold text-slate-900">
                   Perfis Cadastrados ({snapshot.children.length})
                 </h2>
@@ -1015,7 +1015,7 @@ export function ParentDashboard({
               {/* Formulário de Nova Missão */}
               <form
                 onSubmit={handleMissionSubmit}
-                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5"
+                className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5"
               >
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Plus className="w-4 h-4" />
@@ -1302,7 +1302,7 @@ export function ParentDashboard({
               </div>
 
               {/* Solicitações de Resgate */}
-              <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <h2 className="text-base font-bold text-slate-900">
                   Solicitações de Resgate ({snapshot.redemptions.length})
                 </h2>
@@ -1383,7 +1383,7 @@ export function ParentDashboard({
               {/* Formulário de Nova Recompensa */}
               <form
                 onSubmit={handleRewardSubmit}
-                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
+                className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4"
               >
                 <h2 className="text-base font-bold text-slate-900">
                   Cadastrar Nova Recompensa
@@ -1641,7 +1641,7 @@ export function ParentDashboard({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Plano Gratuito */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-6">
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 flex flex-col justify-between space-y-6">
                   <div className="space-y-3">
                     <p className="text-xs font-semibold text-slate-500">
                       {PLAN_CONFIGS.free.targetAudience}
@@ -1672,7 +1672,7 @@ export function ParentDashboard({
                 </div>
 
                 {/* Plano Família Premium */}
-                <div className="bg-white border-2 border-slate-900 rounded-2xl p-6 flex flex-col justify-between space-y-6">
+                <div className="bg-white border-2 border-slate-900 rounded-2xl p-4 sm:p-6 flex flex-col justify-between space-y-6">
                   <div className="space-y-3">
                     <p className="text-xs font-semibold text-amber-700">
                       {PLAN_CONFIGS.premium.targetAudience}
@@ -1769,7 +1769,7 @@ export function ParentDashboard({
                     );
                   }
                 }}
-                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5"
+                className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5"
               >
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -1864,7 +1864,7 @@ export function ParentDashboard({
               </form>
 
               {/* Portabilidade de Dados e Privacidade LGPD */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <div>
                   <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <FileText className="w-4 h-4 text-indigo-600" />
@@ -1907,7 +1907,7 @@ export function ParentDashboard({
               </div>
 
               {/* Exclusão de Conta e Dados */}
-              <div className="bg-white border border-rose-200 rounded-2xl p-6 space-y-4">
+              <div className="bg-white border border-rose-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <h2 className="text-base font-bold text-rose-900 flex items-center gap-2">
                   <Trash2 className="w-4 h-4" />
                   Exclusão Definitiva de Conta e Dados Infantis
