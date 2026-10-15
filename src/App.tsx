@@ -139,6 +139,8 @@ export function App() {
     email: string;
     password: string;
     parentPin: string;
+    lgpdConsent?: boolean;
+    lgpdNoticeVersion?: string;
   }) => {
     const res = await apiFetch<{ token: string; snapshot: FamilySnapshot }>(
       '/api/auth/register',
@@ -448,7 +450,7 @@ export function App() {
                   Acesso Restrito aos Responsáveis
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Digite seu PIN de 4 dígitos (Padrão: 1234)
+                  Digite o PIN de 4 dígitos configurado pela família
                 </p>
               </div>
             </div>

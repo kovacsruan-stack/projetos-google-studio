@@ -11,6 +11,8 @@ interface AuthAndLandingProps {
     email: string;
     password: string;
     parentPin: string;
+    lgpdConsent: boolean;
+    lgpdNoticeVersion: string;
   }) => Promise<void>;
   onRequestPasswordReset: (email: string) => Promise<{ ok: boolean; message: string; devResetToken?: string }>;
   onResetPassword: (token: string, newPassword: string) => Promise<string>;
@@ -29,7 +31,8 @@ export function AuthAndLanding({
   const [password, setPassword] = useState('Rotina123!');
   const [familyName, setFamilyName] = useState('');
   const [guardianName, setGuardianName] = useState('');
-  const [parentPin, setParentPin] = useState('1234');
+  const [parentPin, setParentPin] = useState('');
+  const [lgpdConsent, setLgpdConsent] = useState(false);
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -45,12 +48,29 @@ export function AuthAndLanding({
       if (authMode === 'login') {
         await onLogin(email, password);
       } else if (authMode === 'register') {
+        if (!/^\d{4}$/.test(parentPin.trim())) {
+          setError('O PIN parental deve ser definido por você e conter exatamente 4 dígitos numéricos.');
+          setLoading(false);
+          return;
+        }
+        if (!lgpdConsent) {
+          setError('É obrigatório o consentimento afirmativo do responsável legal para tratamento dos dados conforme a LGPD.');
+          setLoading(false);
+          return;
+        }
+        if (password.length < 8 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(password)) {
+          setError('A senha deve conter no mínimo 8 caracteres e pelo menos um número ou símbolo especial.');
+          setLoading(false);
+          return;
+        }
         await onRegister({
           familyName,
           guardianName,
           email,
           password,
-          parentPin
+          parentPin: parentPin.trim(),
+          lgpdConsent: true,
+          lgpdNoticeVersion: '2026-v1'
         });
       } else if (authMode === 'recover') {
         const res = await onRequestPasswordReset(email);
@@ -60,6 +80,11 @@ export function AuthAndLanding({
           setAuthMode('resetWithToken');
         }
       } else if (authMode === 'resetWithToken') {
+        if (newPassword.length < 8 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(newPassword)) {
+          setError('A nova senha deve ter no mínimo 8 caracteres e conter pelo menos um número ou símbolo especial.');
+          setLoading(false);
+          return;
+        }
         const msg = await onResetPassword(resetToken, newPassword);
         setSuccessMsg(msg);
         setAuthMode('login');
@@ -359,7 +384,7 @@ export function AuthAndLanding({
                         htmlFor="auth-pin"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        PIN Parental de 4 dígitos (para sair do Modo Criança) *
+                        PIN Parental de 4 dígitos (para proteger a área dos responsáveis) *
                       </label>
                       <input
                         id="auth-pin"
@@ -368,9 +393,13 @@ export function AuthAndLanding({
                         maxLength={4}
                         required
                         value={parentPin}
-                        onChange={(e) => setParentPin(e.target.value)}
+                        onChange={(e) => setParentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        placeholder="Ex: 9482"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
                       />
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Defina um código numérico de 4 dígitos conhecido apenas pelos pais ou responsáveis.
+                      </p>
                     </div>
 
                     <div className="flex items-start gap-2.5 pt-1">
@@ -378,11 +407,12 @@ export function AuthAndLanding({
                         id="auth-lgpd-consent"
                         type="checkbox"
                         required
-                        defaultChecked
+                        checked={lgpdConsent}
+                        onChange={(e) => setLgpdConsent(e.target.checked)}
                         className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
                       />
-                      <label htmlFor="auth-lgpd-consent" className="text-[11px] text-slate-600 leading-tight">
-                        Declaro ser o responsável legal e autorizo o tratamento de dados dos perfis infantis nos termos da LGPD (Art. 14 da Lei 13.709/2018).
+                      <label htmlFor="auth-lgpd-consent" className="text-[11px] text-slate-600 leading-tight cursor-pointer">
+                        Declaro ser o responsável legal e autorizo expressamente o tratamento restrito dos dados dos perfis infantis nos termos da LGPD (Art. 14 da Lei 13.709/2018).
                       </label>
                     </div>
                   </>
@@ -413,7 +443,7 @@ export function AuthAndLanding({
                         htmlFor="auth-new-password"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        Nova Senha (mínimo 6 caracteres) *
+                        Nova Senha (mínimo 8 caracteres com número ou símbolo) *
                       </label>
                       <input
                         id="auth-new-password"
@@ -421,6 +451,7 @@ export function AuthAndLanding({
                         required
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="••••••••"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                       />
                     </div>

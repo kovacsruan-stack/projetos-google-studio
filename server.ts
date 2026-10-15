@@ -30,6 +30,7 @@ import {
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
 import {
+  buildRateLimitKeys,
   generatePasswordResetToken,
   hashResetToken,
   hashSecretSecure,
@@ -50,8 +51,10 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Rate Limiter para tentativas de login e registro (proteção contra força bruta e credenciais vazadas)
+// Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
 const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
+// Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
+const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
 
 // Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
 app.use(
@@ -139,7 +142,15 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
-    const { familyName, guardianName, email, password, parentPin } = req.body as Record<string, string>;
+    const {
+      familyName,
+      guardianName,
+      email,
+      password,
+      parentPin,
+      lgpdConsent,
+      lgpdNoticeVersion
+    } = req.body as Record<string, any>;
 
     const safeFamilyName = sanitizeText(familyName || '', 100);
     const safeGuardianName = sanitizeText(guardianName || '', 100);
@@ -170,6 +181,13 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       return;
     }
 
+    if (lgpdConsent !== true) {
+      res.status(400).json({
+        error: 'É obrigatório o consentimento expresso e afirmativo do responsável legal para tratamento dos dados da rotina infantil (LGPD, Art. 14).'
+      });
+      return;
+    }
+
     const result = await dbStore.transact((db) => {
       if (db.families.some((f) => f.email.toLowerCase() === cleanEmail)) {
         throw new Error('Já existe uma conta cadastrada com este e-mail.');
@@ -188,6 +206,11 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         parentPinAttempts: 0,
         planTier: 'free',
         stripeSubscriptionStatus: 'inactive',
+        lgpdConsent: {
+          consented: true,
+          consentedAt: now,
+          noticeVersion: typeof lgpdNoticeVersion === 'string' ? lgpdNoticeVersion : '2026-v1'
+        },
         createdAt: now
       });
 
@@ -216,11 +239,25 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    // Validação contra ataques de força bruta
-    const rateCheck = loginRateLimiter.check(cleanEmail);
-    if (!rateCheck.allowed) {
+    // Chave composta (IP + E-mail) para evitar que atacantes provoquem negação de serviço em contas legítimas
+    const clientIp =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      '127.0.0.1';
+    const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail);
+
+    const compositeCheck = loginRateLimiter.check(compositeKey);
+    if (!compositeCheck.allowed) {
       res.status(429).json({
-        error: `Muitas tentativas incorretas. Por segurança, aguarde ${rateCheck.retryAfterSeconds} segundos antes de tentar novamente.`
+        error: `Muitas tentativas incorretas para esta conta a partir do seu dispositivo. Por segurança, aguarde ${compositeCheck.retryAfterSeconds} segundos antes de tentar novamente.`
+      });
+      return;
+    }
+
+    const ipCheck = ipRateLimiter.check(ipKey);
+    if (!ipCheck.allowed) {
+      res.status(429).json({
+        error: `Muitas tentativas incorretas a partir deste endereço IP. Aguarde ${ipCheck.retryAfterSeconds} segundos antes de tentar novamente.`
       });
       return;
     }
@@ -232,12 +269,13 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
       const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
       if (!family || !verifySecret(password, family.passwordHash)) {
-        loginRateLimiter.recordFailure(cleanEmail);
+        loginRateLimiter.recordFailure(compositeKey);
+        ipRateLimiter.recordFailure(ipKey);
         throw new Error('E-mail ou senha incorretos.');
       }
 
-      // Sucesso: reseta tentativas
-      loginRateLimiter.recordSuccess(cleanEmail);
+      // Sucesso: reseta tentativas da chave composta
+      loginRateLimiter.recordSuccess(compositeKey);
 
       // Migração automática transparente para scrypt com salt aleatório se hash era legado
       if (needsSecretRehash(family.passwordHash)) {
@@ -337,11 +375,15 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
       return { token, email: cleanEmail };
     });
 
-    // Se houver serviço de e-mail configurado em produção, enviaria por SMTP.
-    // Em ambiente de teste/dev sem SMTP externo, retornamos instruções seguras.
+    // Em ambiente de produção, tokens NUNCA são retornados na resposta HTTP.
+    // Em desenvolvimento/testes locais, só expõe se explicitamente autorizado.
+    const allowDevTokens =
+      process.env.NODE_ENV !== 'production' &&
+      process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
+
     res.json({
       ...genericResponse,
-      ...(process.env.NODE_ENV !== 'production' && resetTokenData
+      ...(allowDevTokens && resetTokenData
         ? { devResetToken: resetTokenData.token }
         : {})
     });
@@ -358,8 +400,10 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Token de recuperação inválido ou ausente.' });
       return;
     }
-    if (!newPassword || newPassword.length < 6) {
-      res.status(400).json({ error: 'A nova senha deve ter no mínimo 6 caracteres.' });
+
+    const pwdStrength = validatePasswordStrength(newPassword || '');
+    if (!pwdStrength.valid) {
+      res.status(400).json({ error: pwdStrength.reason });
       return;
     }
 
@@ -378,7 +422,7 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
         throw new Error('Conta familiar associada não encontrada.');
       }
 
-      family.passwordHash = hashSecretSecure(newPassword);
+      family.passwordHash = hashSecretSecure(newPassword!);
       record.used = true;
 
       // Invalida sessões ativas da família para forçar novo login com a nova senha

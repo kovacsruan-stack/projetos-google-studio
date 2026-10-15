@@ -23,6 +23,35 @@
       "planTier": "premium",
       "stripeSubscriptionStatus": "active",
       "createdAt": "2026-10-02T10:00:00.000Z"
+    },
+    {
+      "id": "fam-b8570439",
+      "familyName": "Família Teste",
+      "guardianName": "Carla",
+      "email": "carla.teste@dominio.com",
+      "passwordHash": "scrypt$748a4d7cfeffc391ba79e0c52023b00d$b687e22711e8aa7c866b1340d31df1e04c4e93e42e24f00bdfd9ea0ea63ce37e4f01407e1c7684b14220128389d729d4663c49862eff9b2d1a478c6dfea748de",
+      "parentPinHash": "scrypt$8ebfe1aa0450cae76eae7890fb5f76c8$131dd7132b636ce95e86e9cba8a70509cf6208d85ddb65225311a83445e72815708f5c2a988c2572de78bce25cc003b1fb0e9df5d1ebbb7e0c35c4f685534389",
+      "parentPinAttempts": 0,
+      "planTier": "free",
+      "stripeSubscriptionStatus": "inactive",
+      "createdAt": "2026-10-15T22:36:24.452Z"
+    },
+    {
+      "id": "fam-e20f5564",
+      "familyName": "Família Nova",
+      "guardianName": "Marcos",
+      "email": "marcos.teste@dominio.com",
+      "passwordHash": "scrypt$edd6d357c133d8d5e28e42abd6c256e1$c0138d2e4ce0eeee0c263100fc267546d7bbb8d46eb5cbd5e6ea5269c1d47a251ba4daccab6f0b5b3b72a8771c39688c3184a58bd4a0d0abcb6ab4fa32bf11d0",
+      "parentPinHash": "scrypt$1ec4b9c2dbb0909115e627f550886002$71fe3cc79371fa9bf35a51c477e81a6a1c3ee89efe6bf0b013feec33d67e164012d8d0a79fd95753bd70f7e515e7d21e0bb57bd8400ae3a531bf946a8a4ae31f",
+      "parentPinAttempts": 0,
+      "planTier": "free",
+      "stripeSubscriptionStatus": "inactive",
+      "lgpdConsent": {
+        "consented": true,
+        "consentedAt": "2026-10-15T22:36:41.070Z",
+        "noticeVersion": "2026-v1"
+      },
+      "createdAt": "2026-10-15T22:36:41.070Z"
     }
   ],
   "children": [
@@ -423,6 +452,21 @@
       "token": "eb9a8ec05f49f8517adad4c61dfd9e3c866235a26c7f39e0a23e36a2810b19fd",
       "familyId": "fam-oliveira-01",
       "expiresAt": "2026-10-22T22:13:31.575Z"
+    },
+    {
+      "token": "29d6396342727735ee93c03fac5df256798f26e29539e70842e1afd781d94823",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T22:34:44.751Z"
+    },
+    {
+      "token": "d72ca1abcded0a248fec8beb11544d14239e363ba4d242e0ced94b5fa3b518f0",
+      "familyId": "fam-b8570439",
+      "expiresAt": "2026-10-22T22:36:24.555Z"
+    },
+    {
+      "token": "9c7ce215ec1e5dd58a1d5e1c5cc2a8bd6388025104bc4152df26698ecf4f0e71",
+      "familyId": "fam-e20f5564",
+      "expiresAt": "2026-10-22T22:36:41.251Z"
     }
   ],
   "passwordResetTokens": []

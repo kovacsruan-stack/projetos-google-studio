@@ -162,3 +162,17 @@ export class RateLimiter {
   }
 }
 
+/**
+ * Constrói chaves para rate limiting evitando travamento malicioso de contas:
+ * - compositeKey (ip + email): bloqueia tentativas de força bruta de um atacante sem travar o usuário legítimo em outro IP.
+ * - ipKey (somente ip): mitiga ataques de credential stuffing contra múltiplos e-mails pelo mesmo atacante.
+ */
+export function buildRateLimitKeys(ip: string, email: string): { compositeKey: string; ipKey: string } {
+  const cleanIp = (ip || '127.0.0.1').replace(/[^a-zA-Z0-9.:_-]/g, '');
+  const cleanEmail = (email || '').trim().toLowerCase();
+  return {
+    compositeKey: `ip_acc:${cleanIp}:${cleanEmail}`,
+    ipKey: `ip:${cleanIp}`
+  };
+}
+

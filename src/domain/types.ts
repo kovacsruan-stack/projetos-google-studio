@@ -101,6 +101,11 @@ export interface FamilyAccount {
   planTier: PlanTier;
   stripeCustomerId?: string;
   stripeSubscriptionStatus?: 'inactive' | 'active' | 'past_due' | 'canceled';
+  lgpdConsent?: {
+    consented: boolean;
+    consentedAt: string;
+    noticeVersion: string;
+  };
   createdAt: string;
 }
 
