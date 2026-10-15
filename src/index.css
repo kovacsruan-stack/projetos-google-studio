@@ -163,6 +163,30 @@
     min-height: 44px;
   }
 
+  /* Parent dashboard cards and action groups adapt without clipping text. */
+  .min-h-screen > header + div > main section {
+    min-width: 0;
+    padding: 1rem;
+  }
+
+  .min-h-screen > header + div > main section > div.flex.items-center.justify-between,
+  .min-h-screen > header + div > main section > div.flex.items-start.justify-between {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .75rem;
+  }
+
+  .min-h-screen > header + div > main section .flex.items-center.gap-2.shrink-0 {
+    flex-wrap: wrap;
+  }
+
+  .min-h-screen > header + div > main [role="alert"],
+  .min-h-screen > header + div > main [role="status"] {
+    align-items: flex-start;
+    gap: .75rem;
+    overflow-wrap: anywhere;
+  }
+
   /* Child experience: compact header, readable hero and comfortable touch targets. */
   .min-h-screen > header + main {
     padding-left: max(1rem, env(safe-area-inset-left));
