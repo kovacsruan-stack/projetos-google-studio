@@ -5,6 +5,12 @@
     --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+    --color-ink: #172033;
+    --color-paper: #fffdf9;
+    --color-surface: #ffffff;
+    --color-border: #e2e8f0;
+    --color-accent: #fbbf24;
+    --shadow-card: 0 8px 28px rgb(15 23 42 / 0.045);
     color-scheme: light;
   }
 
@@ -46,6 +52,10 @@
 
   button, [role="button"], a {
     touch-action: manipulation;
+  }
+
+  button, a, input, select, textarea {
+    scroll-margin-block: 1rem;
   }
 
   button:focus-visible, a:focus-visible, input:focus-visible,
