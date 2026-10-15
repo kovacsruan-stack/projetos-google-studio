@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Lock, ShieldCheck, Sparkles, Star } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { PLAN_CONFIGS } from '../domain/types';
 import { MascotAvatar } from './MascotAvatar';
 
@@ -12,30 +12,34 @@ interface AuthAndLandingProps {
     password: string;
     parentPin: string;
   }) => Promise<void>;
-  onRecoverPassword: (email: string, newPassword: string) => Promise<string>;
+  onRequestPasswordReset: (email: string) => Promise<{ ok: boolean; message: string; devResetToken?: string }>;
+  onResetPassword: (token: string, newPassword: string) => Promise<string>;
   onEnterDemoFamily: () => Promise<void>;
 }
 
 export function AuthAndLanding({
   onLogin,
   onRegister,
-  onRecoverPassword,
+  onRequestPasswordReset,
+  onResetPassword,
   onEnterDemoFamily
 }: AuthAndLandingProps) {
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover' | 'resetWithToken'>('login');
   const [email, setEmail] = useState('familia.oliveira@exemplo.com.br');
   const [password, setPassword] = useState('Rotina123!');
   const [familyName, setFamilyName] = useState('');
   const [guardianName, setGuardianName] = useState('');
   const [parentPin, setParentPin] = useState('1234');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [recoverySuccess, setRecoverySuccess] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setRecoverySuccess(null);
+    setSuccessMsg(null);
     setLoading(true);
     try {
       if (authMode === 'login') {
@@ -48,10 +52,18 @@ export function AuthAndLanding({
           password,
           parentPin
         });
-      } else {
-        const msg = await onRecoverPassword(email, password);
-        setRecoverySuccess(msg);
+      } else if (authMode === 'recover') {
+        const res = await onRequestPasswordReset(email);
+        setSuccessMsg(res.message);
+        if (res.devResetToken) {
+          setResetToken(res.devResetToken);
+          setAuthMode('resetWithToken');
+        }
+      } else if (authMode === 'resetWithToken') {
+        const msg = await onResetPassword(resetToken, newPassword);
+        setSuccessMsg(msg);
         setAuthMode('login');
+        setPassword('');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocorreu um erro. Verifique os dados.');
@@ -62,7 +74,7 @@ export function AuthAndLanding({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Top Bar Contract: 3 zonas (Brand 1 linha | links single-line | 1 CTA Primário) */}
+      {/* Top Bar Contract: 3 zonas */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-8">
           <a
@@ -115,7 +127,7 @@ export function AuthAndLanding({
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-12 space-y-16">
-        {/* Hero Split: Apresentação + Formulário de Autenticação Real */}
+        {/* Hero Split */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-between bg-white border border-slate-200 rounded-3xl p-8 md:p-10">
             <div className="space-y-6">
@@ -126,7 +138,7 @@ export function AuthAndLanding({
                 Transforme os hábitos diários das crianças em conquistas cheias de estrelas.
               </h1>
               <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
-                Com o Rotina Mágica, os responsáveis organizam horários, missões e recompensas em um painel administrativo dedicado, enquanto as crianças vivenciam uma jornada divertida, sem distrações ou punições.
+                Com o Rotina Mágica, os responsáveis organizam horários, missões e recompensas em um painel administrativo protegido por PIN, enquanto as crianças vivenciam uma jornada positiva, sem distrações ou punições.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
@@ -171,7 +183,7 @@ export function AuthAndLanding({
             </div>
           </div>
 
-          {/* Card de Login / Cadastro / Recuperação */}
+          {/* Card de Autenticação */}
           <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-8 flex flex-col justify-between">
             <div className="space-y-6">
               <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
@@ -201,7 +213,7 @@ export function AuthAndLanding({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Criar Conta Familiar
+                  Criar Conta
                 </button>
                 <button
                   type="button"
@@ -210,12 +222,12 @@ export function AuthAndLanding({
                     setError(null);
                   }}
                   className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                    authMode === 'recover'
+                    authMode === 'recover' || authMode === 'resetWithToken'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Recuperar Senha
+                  Recuperar
                 </button>
               </div>
 
@@ -225,14 +237,18 @@ export function AuthAndLanding({
                     ? 'Acesso dos Responsáveis'
                     : authMode === 'register'
                     ? 'Cadastro da Família'
-                    : 'Redefinir Senha de Acesso'}
+                    : authMode === 'recover'
+                    ? 'Recuperar Senha por E-mail'
+                    : 'Definir Nova Senha com Token'}
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
                   {authMode === 'login'
                     ? 'Use sua conta familiar ou os dados de demonstração preenchidos.'
                     : authMode === 'register'
-                    ? 'Crie um ambiente isolado e seguro para a rotina das suas crianças.'
-                    : 'Informe o e-mail da família e defina uma nova senha segura.'}
+                    ? 'Crie um ambiente isolado com senhas e PIN com hash criptográfico.'
+                    : authMode === 'recover'
+                    ? 'Gere um link seguro de redefinição com token de uso único.'
+                    : 'Insira o token seguro e a nova senha.'}
                 </p>
               </div>
 
@@ -245,12 +261,12 @@ export function AuthAndLanding({
                 </div>
               )}
 
-              {recoverySuccess && (
+              {successMsg && (
                 <div
                   role="status"
                   className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900"
                 >
-                  {recoverySuccess}
+                  {successMsg}
                 </div>
               )}
 
@@ -295,60 +311,120 @@ export function AuthAndLanding({
                   </>
                 )}
 
-                <div>
-                  <label
-                    htmlFor="auth-email"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
-                  >
-                    E-mail do Responsável *
-                  </label>
-                  <input
-                    id="auth-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="responsavel@exemplo.com.br"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="auth-password"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
-                  >
-                    {authMode === 'recover' ? 'Nova Senha (mín. 6 caracteres) *' : 'Senha *'}
-                  </label>
-                  <input
-                    id="auth-password"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-
-                {authMode === 'register' && (
+                {authMode !== 'resetWithToken' && (
                   <div>
                     <label
-                      htmlFor="auth-pin"
+                      htmlFor="auth-email"
                       className="block text-xs font-semibold text-slate-700 mb-1"
                     >
-                      PIN Parental de 4 dígitos (para sair do Modo Criança) *
+                      E-mail do Responsável *
                     </label>
                     <input
-                      id="auth-pin"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={4}
+                      id="auth-email"
+                      type="email"
                       required
-                      value={parentPin}
-                      onChange={(e) => setParentPin(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="responsavel@exemplo.com.br"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                     />
                   </div>
+                )}
+
+                {(authMode === 'login' || authMode === 'register') && (
+                  <div>
+                    <label
+                      htmlFor="auth-password"
+                      className="block text-xs font-semibold text-slate-700 mb-1"
+                    >
+                      {authMode === 'register'
+                        ? 'Senha (mínimo 8 caracteres com número/símbolo) *'
+                        : 'Senha *'}
+                    </label>
+                    <input
+                      id="auth-password"
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+                )}
+
+                {authMode === 'register' && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="auth-pin"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        PIN Parental de 4 dígitos (para sair do Modo Criança) *
+                      </label>
+                      <input
+                        id="auth-pin"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        required
+                        value={parentPin}
+                        onChange={(e) => setParentPin(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
+                      />
+                    </div>
+
+                    <div className="flex items-start gap-2.5 pt-1">
+                      <input
+                        id="auth-lgpd-consent"
+                        type="checkbox"
+                        required
+                        defaultChecked
+                        className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                      />
+                      <label htmlFor="auth-lgpd-consent" className="text-[11px] text-slate-600 leading-tight">
+                        Declaro ser o responsável legal e autorizo o tratamento de dados dos perfis infantis nos termos da LGPD (Art. 14 da Lei 13.709/2018).
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                {authMode === 'resetWithToken' && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="auth-reset-token"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Token de Recuperação *
+                      </label>
+                      <input
+                        id="auth-reset-token"
+                        type="text"
+                        required
+                        value={resetToken}
+                        onChange={(e) => setResetToken(e.target.value)}
+                        placeholder="Cole o token recebido"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="auth-new-password"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Nova Senha (mínimo 6 caracteres) *
+                      </label>
+                      <input
+                        id="auth-new-password"
+                        type="password"
+                        required
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
+                  </>
                 )}
 
                 <button
@@ -362,6 +438,8 @@ export function AuthAndLanding({
                     ? 'Entrar no Painel da Família'
                     : authMode === 'register'
                     ? 'Criar Conta Familiar Gratuita'
+                    : authMode === 'recover'
+                    ? 'Gerar Link Seguro de Redefinição'
                     : 'Atualizar Senha'}
                 </button>
               </form>
@@ -369,12 +447,12 @@ export function AuthAndLanding({
 
             <div className="pt-6 mt-6 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Dados isolados por família com proteção de sessão no servidor.</span>
+              <span>Senhas protegidas com scrypt e salt aleatório independente.</span>
             </div>
           </div>
         </section>
 
-        {/* Seção Planos e Transparência Comercial */}
+        {/* Planos */}
         <section id="planos" className="space-y-6">
           <div>
             <h2 className="text-2xl font-bold text-slate-900 font-display">
@@ -392,7 +470,7 @@ export function AuthAndLanding({
               <ul className="space-y-2 text-xs text-slate-600">
                 {PLAN_CONFIGS.free.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     <span>{f}</span>
                   </li>
                 ))}
@@ -407,7 +485,7 @@ export function AuthAndLanding({
               <ul className="space-y-2 text-xs text-slate-600">
                 {PLAN_CONFIGS.premium.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     <span>{f}</span>
                   </li>
                 ))}

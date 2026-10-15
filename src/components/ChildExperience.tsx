@@ -194,7 +194,7 @@ export function ChildExperience({
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
-        {/* Seletor de Abas Mobile (visível em celulares, ergonômico com toque >= 44px) */}
+        {/* Seletor de Abas Mobile (visível em celulares, toque >= 44px) */}
         <div className="grid grid-cols-2 gap-2 md:hidden bg-amber-50/90 p-1.5 rounded-2xl border border-amber-200/70">
           <button
             type="button"
@@ -220,7 +220,7 @@ export function ChildExperience({
           </button>
         </div>
 
-        {/* Se houver mais de 1 criança ativa (Plano Premium), seletor rápido de perfil */}
+        {/* Seletor de perfil infantil se houver mais de 1 ativo */}
         {activeChildren.length > 1 && (
           <div className="flex items-center gap-3 overflow-x-auto pb-2">
             <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Quem está jogando:</span>

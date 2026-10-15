@@ -86,7 +86,7 @@ export function App() {
           return;
         }
 
-        // Inicia sessão automática na família de demonstração para que o aplicativo seja imediatamente inspecionável, mantendo botão de Logout para testar tela de Login/Cadastro
+        // Sessão de demonstração padrão para exploração imediata
         const demo = await apiFetch<{ token: string; snapshot: FamilySnapshot }>(
           '/api/auth/demo-session',
           { method: 'POST' },
@@ -155,12 +155,23 @@ export function App() {
     setParentTab('children');
   };
 
-  const handleRecoverPassword = async (email: string, newPassword: string) => {
-    const res = await apiFetch<{ ok: boolean; message: string }>(
-      '/api/auth/recover-password',
+  const handleRequestPasswordReset = async (email: string) => {
+    return apiFetch<{ ok: boolean; message: string; devResetToken?: string }>(
+      '/api/auth/request-password-reset',
       {
         method: 'POST',
-        body: JSON.stringify({ email, newPassword })
+        body: JSON.stringify({ email })
+      },
+      null
+    );
+  };
+
+  const handleResetPassword = async (resetToken: string, newPassword: string) => {
+    const res = await apiFetch<{ ok: boolean; message: string }>(
+      '/api/auth/reset-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ token: resetToken, newPassword })
       },
       null
     );
@@ -185,7 +196,7 @@ export function App() {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch {
-      // ignora erro se sessão já expirou
+      // Ignora erro se sessão já expirou
     }
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     setToken(null);
@@ -225,7 +236,8 @@ export function App() {
       <AuthAndLanding
         onLogin={handleLogin}
         onRegister={handleRegister}
-        onRecoverPassword={handleRecoverPassword}
+        onRequestPasswordReset={handleRequestPasswordReset}
+        onResetPassword={handleResetPassword}
         onEnterDemoFamily={handleEnterDemoFamily}
       />
     );
@@ -383,6 +395,26 @@ export function App() {
             setToken(null);
             setSnapshot(null);
           }}
+          onExportData={async () => {
+            const res = await fetch('/api/family/export', {
+              headers: {
+                Authorization: `Bearer ${token}`
+              }
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.error || 'Falha ao exportar dados da família.');
+            }
+            const blob = await res.blob();
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = downloadUrl;
+            anchor.download = `rotina-magica-lgpd-${snapshot.family.id}.json`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.URL.revokeObjectURL(downloadUrl);
+          }}
           onStartCheckout={async (cycle) => {
             const response = await fetch('/api/billing/checkout-session', {
               method: 'POST',
@@ -398,7 +430,7 @@ export function App() {
         />
       )}
 
-      {/* Modal de Verificação de PIN Parental para sair do Modo Criança */}
+      {/* Modal de Verificação de PIN Parental */}
       {showPinModal && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
@@ -416,7 +448,7 @@ export function App() {
                   Acesso Restrito aos Responsáveis
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Digite o PIN de 4 dígitos (Padrão: 1234)
+                  Digite seu PIN de 4 dígitos (Padrão: 1234)
                 </p>
               </div>
             </div>

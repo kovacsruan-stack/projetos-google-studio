@@ -2,7 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
-import { dbStore, hashPassword } from './server/store.ts';
+import { dbStore } from './server/store.ts';
 import {
   AvatarId,
   ChildProfile,
@@ -29,12 +29,43 @@ import {
   hasStarRewardForCompletion,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
+import {
+  generatePasswordResetToken,
+  hashResetToken,
+  hashSecretSecure,
+  needsSecretRehash,
+  RateLimiter,
+  sanitizeText,
+  validatePasswordStrength,
+  verifySecret
+} from './src/domain/security.ts';
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+
+// Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking seletivo, e XSS)
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  next();
+});
+
+// Rate Limiter para tentativas de login e registro (proteção contra força bruta e credenciais vazadas)
+const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
+
+// Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req: Request & { rawBody?: Buffer }, _res, buf) => {
+      req.rawBody = buf;
+    }
+  })
+);
 
 interface AuthenticatedRequest extends Request {
   familyId?: string;
+  rawBody?: Buffer;
 }
 
 function getTodayDateKey(): string {
@@ -55,8 +86,13 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
     const family = db.families.find((f) => f.id === familyId);
     if (!family) return null;
 
-    const { passwordHash: _omitted, ...safeFamily } = family;
-    const planConfig = PLAN_CONFIGS[family.planTier];
+    const {
+      passwordHash: _pw,
+      parentPinHash: _pin,
+      parentPinSalt: _salt,
+      ...safeFamily
+    } = family;
+    const planConfig = PLAN_CONFIGS[family.planTier] || PLAN_CONFIGS.free;
 
     return {
       family: safeFamily,
@@ -98,18 +134,21 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 }
 
 // ============================================================================
-// 4.1. AUTENTICAÇÃO, SESSÃO E RECUPERAÇÃO DE SENHA
+// 4.1. AUTENTICAÇÃO, SESSÃO E RECUPERAÇÃO DE SENHA COM SALT ALEATÓRIO
 // ============================================================================
 
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
     const { familyName, guardianName, email, password, parentPin } = req.body as Record<string, string>;
 
-    if (!familyName || familyName.trim().length < 2) {
+    const safeFamilyName = sanitizeText(familyName || '', 100);
+    const safeGuardianName = sanitizeText(guardianName || '', 100);
+
+    if (!safeFamilyName || safeFamilyName.length < 2) {
       res.status(400).json({ error: 'Informe o nome da família (mínimo de 2 caracteres).' });
       return;
     }
-    if (!guardianName || guardianName.trim().length < 2) {
+    if (!safeGuardianName || safeGuardianName.length < 2) {
       res.status(400).json({ error: 'Informe o nome do responsável.' });
       return;
     }
@@ -118,13 +157,16 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
       return;
     }
-    if (!password || password.length < 6) {
-      res.status(400).json({ error: 'A senha deve ter pelo menos 6 caracteres.' });
+
+    const pwdStrength = validatePasswordStrength(password);
+    if (!pwdStrength.valid) {
+      res.status(400).json({ error: pwdStrength.reason });
       return;
     }
-    const pin = (parentPin || '1234').trim();
+
+    const pin = (parentPin || '').trim();
     if (!/^\d{4}$/.test(pin)) {
-      res.status(400).json({ error: 'O PIN dos responsáveis deve conter exatamente 4 dígitos numéricos.' });
+      res.status(400).json({ error: 'O PIN parental deve ser definido pelo responsável e conter exatamente 4 dígitos numéricos.' });
       return;
     }
 
@@ -138,11 +180,12 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 
       db.families.push({
         id: familyId,
-        familyName: familyName.trim(),
-        guardianName: guardianName.trim(),
+        familyName: safeFamilyName,
+        guardianName: safeGuardianName,
         email: cleanEmail,
-        passwordHash: hashPassword(password),
-        parentPin: pin,
+        passwordHash: hashSecretSecure(password),
+        parentPinHash: hashSecretSecure(pin),
+        parentPinAttempts: 0,
         planTier: 'free',
         stripeSubscriptionStatus: 'inactive',
         createdAt: now
@@ -173,10 +216,32 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
+    // Validação contra ataques de força bruta
+    const rateCheck = loginRateLimiter.check(cleanEmail);
+    if (!rateCheck.allowed) {
+      res.status(429).json({
+        error: `Muitas tentativas incorretas. Por segurança, aguarde ${rateCheck.retryAfterSeconds} segundos antes de tentar novamente.`
+      });
+      return;
+    }
+
     const result = await dbStore.transact((db) => {
+      // Limpeza de sessões expiradas
+      const nowIso = new Date().toISOString();
+      db.sessions = db.sessions.filter((s) => s.expiresAt > nowIso);
+
       const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
-      if (!family || family.passwordHash !== hashPassword(password)) {
+      if (!family || !verifySecret(password, family.passwordHash)) {
+        loginRateLimiter.recordFailure(cleanEmail);
         throw new Error('E-mail ou senha incorretos.');
+      }
+
+      // Sucesso: reseta tentativas
+      loginRateLimiter.recordSuccess(cleanEmail);
+
+      // Migração automática transparente para scrypt com salt aleatório se hash era legado
+      if (needsSecretRehash(family.passwordHash)) {
+        family.passwordHash = hashSecretSecure(password);
       }
 
       const token = crypto.randomBytes(32).toString('hex');
@@ -197,9 +262,21 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 app.post('/api/auth/demo-session', async (_req: Request, res: Response) => {
   try {
     const result = await dbStore.transact((db) => {
-      const demoFamily = db.families.find((f) => f.id === 'fam-oliveira-01') || db.families[0];
+      let demoFamily = db.families.find((f) => f.id === 'fam-oliveira-01');
       if (!demoFamily) {
-        throw new Error('Família de demonstração não encontrada.');
+        demoFamily = {
+          id: 'fam-oliveira-01',
+          familyName: 'Família Oliveira',
+          guardianName: 'Mariana Oliveira',
+          email: 'familia.oliveira@exemplo.com.br',
+          passwordHash: hashSecretSecure('Rotina123!'),
+          parentPinHash: hashSecretSecure('1234'),
+          parentPinAttempts: 0,
+          planTier: 'free',
+          stripeSubscriptionStatus: 'inactive',
+          createdAt: new Date().toISOString()
+        };
+        db.families.push(demoFamily);
       }
       const token = crypto.randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
@@ -210,7 +287,7 @@ app.post('/api/auth/demo-session', async (_req: Request, res: Response) => {
     const snapshot = buildFamilySnapshot(result.familyId);
     res.json({ token: result.token, snapshot });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erro ao iniciar sessão.';
+    const message = err instanceof Error ? err.message : 'Erro ao iniciar sessão demonstrativa.';
     res.status(500).json({ error: message });
   }
 });
@@ -224,56 +301,145 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res:
   res.json({ ok: true });
 });
 
-app.post('/api/auth/recover-password', async (req: Request, res: Response) => {
+// Fluxo seguro de recuperação de senha com tokens de uso único e prazo de expiração (15 min)
+app.post('/api/auth/request-password-reset', async (req: Request, res: Response) => {
   try {
-    const { email, newPassword } = req.body as Record<string, string>;
+    const { email } = req.body as { email?: string };
     const cleanEmail = (email || '').trim().toLowerCase();
+
+    // Sempre retorna a mesma mensagem neutra para evitar enumeração de contas
+    const genericResponse = {
+      ok: true,
+      message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram processadas.'
+    };
+
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      res.status(400).json({ error: 'Informe um e-mail válido para redefinir a senha.' });
+      res.json(genericResponse);
+      return;
+    }
+
+    const resetTokenData = await dbStore.transact((db) => {
+      const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
+      if (!family) return null;
+
+      const { token, tokenHash } = generatePasswordResetToken();
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString(); // 15 minutos
+
+      // Invalida tokens anteriores não usados
+      db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
+      db.passwordResetTokens.push({
+        tokenHash,
+        familyId: family.id,
+        expiresAt,
+        used: false
+      });
+
+      return { token, email: cleanEmail };
+    });
+
+    // Se houver serviço de e-mail configurado em produção, enviaria por SMTP.
+    // Em ambiente de teste/dev sem SMTP externo, retornamos instruções seguras.
+    res.json({
+      ...genericResponse,
+      ...(process.env.NODE_ENV !== 'production' && resetTokenData
+        ? { devResetToken: resetTokenData.token }
+        : {})
+    });
+  } catch {
+    res.status(500).json({ error: 'Erro ao processar solicitação de recuperação de senha.' });
+  }
+});
+
+app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
+  try {
+    const { token, newPassword } = req.body as { token?: string; newPassword?: string };
+
+    if (!token || typeof token !== 'string') {
+      res.status(400).json({ error: 'Token de recuperação inválido ou ausente.' });
       return;
     }
     if (!newPassword || newPassword.length < 6) {
-      res.status(400).json({ error: 'A nova senha deve possuir no mínimo 6 caracteres.' });
+      res.status(400).json({ error: 'A nova senha deve ter no mínimo 6 caracteres.' });
       return;
     }
 
+    const tokenHash = hashResetToken(token);
+
     await dbStore.transact((db) => {
-      const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
-      if (!family) {
-        throw new Error('Nenhuma conta familiar encontrada para o e-mail informado.');
+      const record = db.passwordResetTokens.find(
+        (t) => t.tokenHash === tokenHash && !t.used && new Date(t.expiresAt) > new Date()
+      );
+      if (!record) {
+        throw new Error('Token de recuperação expirado ou já utilizado. Solicite um novo link.');
       }
-      family.passwordHash = hashPassword(newPassword);
+
+      const family = db.families.find((f) => f.id === record.familyId);
+      if (!family) {
+        throw new Error('Conta familiar associada não encontrada.');
+      }
+
+      family.passwordHash = hashSecretSecure(newPassword);
+      record.used = true;
+
+      // Invalida sessões ativas da família para forçar novo login com a nova senha
+      db.sessions = db.sessions.filter((s) => s.familyId !== family.id);
     });
 
-    res.json({
-      ok: true,
-      message: 'Senha atualizada com sucesso. Você já pode entrar com a nova senha.'
-    });
+    res.json({ ok: true, message: 'Senha atualizada com sucesso. Faça login com a nova senha.' });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erro ao recuperar senha.';
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Falha ao redefinir senha.' });
   }
 });
 
-app.post('/api/auth/verify-pin', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+// Validação parental de PIN com limitação progressiva contra força bruta
+app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { pin } = req.body as { pin?: string };
   const familyId = req.familyId!;
 
-  const isValid = dbStore.read((db) => {
-    const fam = db.families.find((f) => f.id === familyId);
-    return Boolean(fam && fam.parentPin === (pin || '').trim());
-  });
+  try {
+    await dbStore.transact((db) => {
+      const fam = db.families.find((f) => f.id === familyId);
+      if (!fam) throw new Error('Família não encontrada.');
 
-  if (!isValid) {
-    res.status(403).json({ error: 'PIN dos responsáveis incorreto. Tente novamente (Padrão: 1234).' });
-    return;
+      const now = Date.now();
+      if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
+        const remainingSeconds = Math.ceil(
+          (new Date(fam.parentPinLockedUntil).getTime() - now) / 1000
+        );
+        throw new Error(
+          `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
+        );
+      }
+
+      const isMatch = verifySecret((pin || '').trim(), fam.parentPinHash);
+
+      if (!isMatch) {
+        const attempts = (fam.parentPinAttempts || 0) + 1;
+        fam.parentPinAttempts = attempts;
+
+        if (attempts >= 5) {
+          // Bloqueio temporário de 1 minuto após 5 tentativas falhas
+          fam.parentPinLockedUntil = new Date(now + 60000).toISOString();
+          fam.parentPinAttempts = 0;
+          throw new Error('PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.');
+        }
+
+        throw new Error(`PIN incorreto. Tentativa ${attempts} de 5.`);
+      }
+
+      // Sucesso: reseta contador de tentativas
+      fam.parentPinAttempts = 0;
+      fam.parentPinLockedUntil = undefined;
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(403).json({ error: err instanceof Error ? err.message : 'Acesso parental negado.' });
   }
-
-  res.json({ ok: true });
 });
 
 // ============================================================================
-// SNAPSHOT DA FAMÍLIA (ISOLAMENTO MULTI-TENANT ESTRITO)
+// SNAPSHOT E CONFIGURAÇÕES DA FAMÍLIA (ISOLAMENTO MULTI-TENANT ESTRITO)
 // ============================================================================
 
 app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -288,23 +454,29 @@ app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Re
 app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
-    const { familyName, guardianName, parentPin } = req.body as Record<string, string>;
+    const { familyName, guardianName, currentPin, newPin } = req.body as Record<string, string>;
+
+    const safeFamilyName = sanitizeText(familyName || '', 100);
+    const safeGuardianName = sanitizeText(guardianName || '', 100);
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
       if (!fam) throw new Error('Família não encontrada.');
 
-      if (typeof familyName === 'string' && familyName.trim().length >= 2) {
-        fam.familyName = familyName.trim();
+      if (safeFamilyName.length >= 2) {
+        fam.familyName = safeFamilyName;
       }
-      if (typeof guardianName === 'string' && guardianName.trim().length >= 2) {
-        fam.guardianName = guardianName.trim();
+      if (safeGuardianName.length >= 2) {
+        fam.guardianName = safeGuardianName;
       }
-      if (typeof parentPin === 'string') {
-        if (!/^\d{4}$/.test(parentPin.trim())) {
-          throw new Error('O PIN dos responsáveis deve ter 4 dígitos numéricos.');
+      if (newPin) {
+        if (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash)) {
+          throw new Error('Para alterar o PIN, informe o PIN atual correto.');
         }
-        fam.parentPin = parentPin.trim();
+        if (!/^\d{4}$/.test(newPin.trim())) {
+          throw new Error('O novo PIN parental deve conter exatamente 4 dígitos numéricos.');
+        }
+        fam.parentPinHash = hashSecretSecure(newPin.trim());
       }
     });
 
@@ -314,7 +486,51 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
   }
 });
 
-// Exclusão completa de conta e dados (Privacidade Infantil e LGPD)
+// Portabilidade e Exportação Completa de Dados Familiares (LGPD Art. 18 / GDPR)
+app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const familyId = req.familyId!;
+  const exportData = dbStore.read((db) => {
+    const family = db.families.find((f) => f.id === familyId);
+    if (!family) return null;
+
+    const {
+      passwordHash: _pw,
+      parentPinHash: _pin,
+      parentPinSalt: _salt,
+      ...safeFamily
+    } = family;
+
+    return {
+      exportMetadata: {
+        appName: 'Rotina Mágica',
+        exportDate: new Date().toISOString(),
+        compliance: 'LGPD (Lei Geral de Proteção de Dados - Lei nº 13.709/2018, Art. 18 - Portabilidade)',
+        childDataProtection: 'Dados restritos exclusivamente ao responsável legal autenticado (Art. 14 da LGPD)'
+      },
+      family: safeFamily,
+      children: db.children.filter((c) => c.familyId === familyId),
+      missions: db.missions.filter((m) => m.familyId === familyId),
+      completions: db.completions.filter((c) => c.familyId === familyId),
+      starTransactions: db.transactions.filter((t) => t.familyId === familyId),
+      rewards: db.rewards.filter((r) => r.familyId === familyId),
+      redemptions: db.redemptions.filter((r) => r.familyId === familyId)
+    };
+  });
+
+  if (!exportData) {
+    res.status(404).json({ error: 'Dados da família não encontrados.' });
+    return;
+  }
+
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="rotina-magica-export-${familyId}.json"`
+  );
+  res.json(exportData);
+});
+
+// Exclusão completa de conta e dados (LGPD Art. 18, VI - Direito de Eliminação de Dados)
 app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const familyId = req.familyId!;
   await dbStore.transact((db) => {
@@ -326,12 +542,13 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
     db.rewards = db.rewards.filter((r) => r.familyId !== familyId);
     db.redemptions = db.redemptions.filter((r) => r.familyId !== familyId);
     db.sessions = db.sessions.filter((s) => s.familyId !== familyId);
+    db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== familyId);
   });
   res.json({ ok: true });
 });
 
 // ============================================================================
-// 4.2. PERFIS INFANTIS (COM VALIDAÇÃO DE LIMITES DO PLANO NO SERVIDOR)
+// 4.2. PERFIS INFANTIS (VALIDAÇÃO DE LIMITES NO BACKEND E ISOLAMENTO)
 // ============================================================================
 
 app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -344,7 +561,8 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       themeColor?: ThemeColor;
     };
 
-    if (!name || name.trim().length < 2) {
+    const safeName = sanitizeText(name || '', 60);
+    if (!safeName || safeName.length < 2) {
       res.status(400).json({ error: 'Informe o nome ou apelido da criança (mínimo de 2 letras).' });
       return;
     }
@@ -361,7 +579,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       const newChild: ChildProfile = {
         id: `child-${crypto.randomUUID().slice(0, 8)}`,
         familyId,
-        name: name.trim(),
+        name: safeName,
         birthDate: birthDate ? birthDate.trim() : undefined,
         avatarId: avatarId || 'fox',
         themeColor: themeColor || 'amber',
@@ -401,10 +619,11 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
       }
 
       if (typeof name === 'string') {
-        if (name.trim().length < 2) {
+        const safeName = sanitizeText(name, 60);
+        if (safeName.length < 2) {
           throw new Error('O nome ou apelido deve ter pelo menos 2 caracteres.');
         }
-        child.name = name.trim();
+        child.name = safeName;
       }
       if (birthDate !== undefined) {
         child.birthDate = birthDate ? birthDate.trim() : undefined;
@@ -423,7 +642,7 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
 });
 
 // ============================================================================
-// 4.3. ROTINAS E MISSÕES (COM VALIDAÇÃO DE PLANO E ISOLAMENTO)
+// 4.3. ROTINAS E MISSÕES
 // ============================================================================
 
 app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -453,7 +672,10 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       requiresApproval?: boolean;
     };
 
-    if (!title || title.trim().length < 3) {
+    const safeTitle = sanitizeText(title || '', 120);
+    const safeDescription = sanitizeText(description || '', 400);
+
+    if (!safeTitle || safeTitle.length < 3) {
       res.status(400).json({ error: 'Informe um título claro para a missão (mínimo de 3 caracteres).' });
       return;
     }
@@ -492,8 +714,8 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
         id: `mis-${crypto.randomUUID().slice(0, 8)}`,
         familyId,
         childId: childId || 'all',
-        title: title.trim(),
-        description: (description || '').trim(),
+        title: safeTitle,
+        description: safeDescription,
         category: validCategory,
         icon: icon || 'sparkles',
         starsReward: Math.round(stars),
@@ -537,13 +759,14 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       }
 
       if (typeof updates.title === 'string') {
-        if (updates.title.trim().length < 3) {
+        const safeTitle = sanitizeText(updates.title, 120);
+        if (safeTitle.length < 3) {
           throw new Error('O título da missão deve ter pelo menos 3 caracteres.');
         }
-        mission.title = updates.title.trim();
+        mission.title = safeTitle;
       }
       if (typeof updates.description === 'string') {
-        mission.description = updates.description.trim();
+        mission.description = sanitizeText(updates.description, 400);
       }
       if (updates.category && MISSION_CATEGORIES.includes(updates.category)) {
         mission.category = updates.category;
@@ -585,7 +808,7 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
 });
 
 // ============================================================================
-// 4.4. CONCLUSÃO DE MISSÕES E TRANSAÇÕES DE ESTRELAS ATÔMICAS
+// 4.4. CONCLUSÃO DE MISSÕES E TRANSAÇÕES ATÔMICAS DE ESTRELAS
 // ============================================================================
 
 app.post('/api/missions/:missionId/complete', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -640,7 +863,6 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
 
       db.completions.push(completion);
 
-      // Se não exige aprovação dos pais, credita as estrelas imediatamente na mesma transação atômica
       if (initialStatus === 'approved' && !hasStarRewardForCompletion(db.transactions, completionId)) {
         const tx: StarTransaction = {
           id: `tx-${crypto.randomUUID().slice(0, 8)}`,
@@ -690,7 +912,7 @@ app.post('/api/completions/:completionId/review', requireAuth, async (req: Authe
 
       completion.status = decision;
       completion.reviewedAt = now;
-      completion.reviewNote = reviewNote ? reviewNote.trim() : undefined;
+      completion.reviewNote = reviewNote ? sanitizeText(reviewNote, 300) : undefined;
 
       if (decision === 'approved' && !hasStarRewardForCompletion(db.transactions, completion.id)) {
         const tx: StarTransaction = {
@@ -714,7 +936,7 @@ app.post('/api/completions/:completionId/review', requireAuth, async (req: Authe
 });
 
 // ============================================================================
-// 4.5. RECOMPENSAS E RESGATES ATÔMICOS
+// 4.5. RECOMPENSAS E RESGATES
 // ============================================================================
 
 app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -729,7 +951,10 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
       redemptionLimit?: number;
     };
 
-    if (!title || title.trim().length < 3) {
+    const safeTitle = sanitizeText(title || '', 120);
+    const safeDescription = sanitizeText(description || '', 400);
+
+    if (!safeTitle || safeTitle.length < 3) {
       res.status(400).json({ error: 'Informe o nome da recompensa (mínimo de 3 caracteres).' });
       return;
     }
@@ -745,8 +970,8 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
         id: `rew-${crypto.randomUUID().slice(0, 8)}`,
         familyId,
         authorizedChildId: authorizedChildId || 'all',
-        title: title.trim(),
-        description: (description || '').trim(),
+        title: safeTitle,
+        description: safeDescription,
         icon: icon || 'gift',
         costStars: Math.round(cost),
         available: true,
@@ -776,11 +1001,15 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
         throw new Error('Recompensa não encontrada.');
       }
 
-      if (typeof updates.title === 'string' && updates.title.trim().length >= 3) {
-        reward.title = updates.title.trim();
+      if (typeof updates.title === 'string') {
+        const safeTitle = sanitizeText(updates.title, 120);
+        if (safeTitle.length < 3) {
+          throw new Error('O nome da recompensa deve ter pelo menos 3 caracteres.');
+        }
+        reward.title = safeTitle;
       }
       if (typeof updates.description === 'string') {
-        reward.description = updates.description.trim();
+        reward.description = sanitizeText(updates.description, 400);
       }
       if (typeof updates.icon === 'string') {
         reward.icon = updates.icon;
@@ -903,7 +1132,7 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
       redemption.status = nextStatus;
       redemption.updatedAt = now;
       if (responseNote) {
-        redemption.responseNote = responseNote.trim();
+        redemption.responseNote = sanitizeText(responseNote, 300);
       }
 
       if (transition.shouldRefundStars) {
@@ -937,7 +1166,7 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
 });
 
 // ============================================================================
-// 5. PLANOS E MONETIZAÇÃO (PREPARAÇÃO STRIPE REAL, SEM FALSOS APROVADOS)
+// 5. PLANOS E MONETIZAÇÃO STRIPE
 // ============================================================================
 
 app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -971,8 +1200,8 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
   });
 });
 
-// Endpoint preparado para validação de Webhooks assinados do Stripe no servidor
-app.post('/api/billing/webhook', (req: Request, res: Response) => {
+// Endpoint com validação criptográfica de assinatura de webhook do Stripe
+app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
   const signature = req.headers['stripe-signature'];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 

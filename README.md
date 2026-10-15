@@ -1,60 +1,44 @@
 # Rotina Mágica
 
-Aplicação web completa para organização lúdica e positiva de rotinas infantis com missões, estrelas auditáveis, catálogo de recompensas e acompanhamento pelos responsáveis.
+Aplicação SaaS para organização lúdica e positiva de rotinas infantis com missões, estrelas auditáveis, recompensas e acompanhamento seguro pelos responsáveis.
 
 ---
 
-## 1. Arquitetura Técnica e Stack
+## 1. Arquitetura Técnica e Segurança
 
 - **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Lucide Icons.
-- **Backend / API**: Node.js + Express (`server.ts`) servindo rotas protegidas `/api/*` e integrado ao Vite.
-- **Regras de Domínio Desacopladas**: `src/domain/types.ts` e `src/domain/rules.ts` compartilhados entre cliente e servidor.
-- **Persistência**:
-  - Desenvolvimento / Container Local: Store transacional atômico em `server/store.ts` com persistência em arquivo (`data/rotina-magica-db.json`) e fila de exclusão mútua contra condições de corrida.
-  - Produção Relacional (PostgreSQL / Supabase): Esquema DDL completo e constraints de unicidade disponíveis em `db/schema.sql`.
-- **Testes Automatizados**: `node:test` nativo (`src/domain/rules.test.ts`).
+- **Backend / API**: Servidor Express em `server.ts` servindo a API `/api/*` e integrado ao Vite.
+- **Segurança e Criptografia (P0)**:
+  - **Senhas**: Hashes derivados usando `scrypt` com salt aleatório criptográfico independente por conta (`scrypt$salt$derivedHex`). Suporta migração transparente de contas legadas com salt fixo no primeiro login.
+  - **PIN Parental**: Hash criptográfico armazenado no servidor com limitação progressiva contra força bruta (5 tentativas máximas antes de bloqueio temporário).
+  - **Recuperação de Senha**: Fluxo seguro via token aleatório de uso único com expiração de 15 minutos, armazenado em hash SHA-256 e sem vazamento de existência de e-mail.
+  - **Isolamento Multi-Tenant**: Validação estrita de sessão (`requireAuth`) por token Bearer com restrição de todas as entidades pelo `familyId` autenticado.
+- **Banco de Dados e Persistência**:
+  - **Ambiente Local**: Store transacional serializado em `server/store.ts` (`data/rotina-magica-db.json`) com fila assíncrona contra concorrência.
+  - **Produção (PostgreSQL / Supabase)**: Esquema relacional pronto com chaves estrangeiras, `ON DELETE CASCADE` e índices em `db/schema.sql`.
 
 ---
 
-## 2. Funcionalidades Implementadas
+## 2. Regras de Negócio e Monetização
 
-1. **Cadastro, Autenticação e Isolamento Multi-Tenant**:
-   - Criação de conta familiar, login, logout, recuperação de senha e sessões protegidas por token Bearer.
-   - Isolamento estrito por `familyId` em todas as leituras e mutações no servidor.
-2. **Perfis Infantis e Privacidade (LGPD)**:
-   - Cadastro, edição e arquivamento de perfis com coleta mínima de dados (apelido, data de nascimento opcional e mascote).
-   - Fluxo de exclusão definitiva da conta e de todos os dados vinculados (`DELETE /api/family/account`).
-3. **Rotinas e Missões**:
-   - Categorias completas (Higiene, Organização, Escola e estudos, Alimentação, Atividade física, Sono, Responsabilidades em casa, Personalizadas).
-   - Configuração de estrelas, dias da semana, horário opcional e opção de exigir aprovação dos responsáveis.
-4. **Sistema Auditável de Estrelas**:
-   - Saldo calculado a partir do razão (`star_transactions`).
-   - Proteção atômica contra estrelas duplicadas na mesma data (`hasDuplicateCompletionForDate`) e contra saldo negativo.
-5. **Catálogo de Recompensas e Resgates**:
-   - Solicitação pela criança com reserva imediata das estrelas.
-   - Aprovação, entrega, recusa ou cancelamento pelos responsáveis, com estorno automático caso recusado ou cancelado.
-6. **Planos e Monetização (Gratuito vs. Premium)**:
-   - Limites centralizados em `PLAN_CONFIGS` e validados no backend: Plano Gratuito permite até **1 perfil infantil ativo** e até **10 missões ativas**.
-   - Estrutura de checkout e webhook Stripe preparada em `/api/billing/checkout-session` e `/api/billing/webhook` sem simular pagamentos falsos quando as chaves do provedor não estão configuradas.
+- **Plano Gratuito**: Até 1 perfil infantil ativo e até 10 missões ativas (validadas no backend).
+- **Plano Família Premium**: R$ 14,90/mês ou R$ 119,90/ano para até 10 crianças e 100 missões.
+- **Stripe**: Endpoint de checkout preparado em `/api/billing/checkout-session` e webhook assinado com verificação em `/api/billing/webhook`. Sem simulação de aprovações falsas quando as credenciais não estiverem configuradas.
 
 ---
 
-## 3. Como Executar Localmente e em Produção
+## 3. Comandos e Testes
 
-### Pré-requisitos
-- Node.js 22+
-
-### Instalação e Desenvolvimento
 ```bash
-npm install
-cp .env.example .env
-npm run dev
-```
-O servidor iniciará em `http://localhost:3000`.
-
-### Executar Testes Unitários e Verificação de Tipos
-```bash
+# Executar testes unitários e de segurança
 npm test
+
+# Verificação de tipos
 npm run lint
+
+# Execução em desenvolvimento
+npm run dev
+
+# Build de produção
 npm run build
 ```

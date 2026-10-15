@@ -112,11 +112,9 @@ test('canActivateChildProfile respeita limite de 1 perfil ativo no plano gratuit
   assert.equal(freeCheck.currentCount, 1);
   assert.equal(freeCheck.maxAllowed, 1);
 
-  // Editar o próprio perfil ativo é permitido
   const editSelfCheck = canActivateChildProfile(children, 'fam-1', 'free', 'ch-1');
   assert.equal(editSelfCheck.allowed, true);
 
-  // No plano premium é permitido adicionar mais perfis
   const premiumCheck = canActivateChildProfile(children, 'fam-1', 'premium');
   assert.equal(premiumCheck.allowed, true);
 });
@@ -172,7 +170,6 @@ test('validateRewardRedemptionRequest impede saldo negativo, outra família ou p
     createdAt: '2026-10-01T00:00:00Z'
   };
 
-  // Saldo insuficiente
   const lowBalance = validateRewardRedemptionRequest({
     reward,
     child,
@@ -181,7 +178,6 @@ test('validateRewardRedemptionRequest impede saldo negativo, outra família ou p
   });
   assert.equal(lowBalance.allowed, false);
 
-  // Saldo suficiente
   const okBalance = validateRewardRedemptionRequest({
     reward,
     child,
@@ -190,7 +186,6 @@ test('validateRewardRedemptionRequest impede saldo negativo, outra família ou p
   });
   assert.equal(okBalance.allowed, true);
 
-  // Outra família tentando resgatar
   const wrongFamily = validateRewardRedemptionRequest({
     reward,
     child,
@@ -254,7 +249,6 @@ test('filterMissionsForChildAndDate retorna apenas missões ativas do dia da sem
     }
   ];
 
-  // 2026-10-15 é uma quinta-feira ('qui')
   const thursdayMissions = filterMissionsForChildAndDate(missions, 'ch-1', '2026-10-15');
   assert.equal(thursdayMissions.length, 1);
   assert.equal(thursdayMissions[0].id, 'm-qui');

@@ -93,8 +93,11 @@ export interface FamilyAccount {
   familyName: string;
   guardianName: string;
   email: string;
-  passwordHash: string;
-  parentPin: string; // 4 dígitos para proteger retorno da área infantil para área dos responsáveis
+  passwordHash: string; // Formato: scrypt$saltHex$derivedHex (com salt aleatório por conta) ou legado
+  parentPinHash: string; // Formato: scrypt$saltHex$derivedHex (PIN nunca armazenado em texto plano)
+  parentPinSalt?: string;
+  parentPinAttempts?: number;
+  parentPinLockedUntil?: string;
   planTier: PlanTier;
   stripeCustomerId?: string;
   stripeSubscriptionStatus?: 'inactive' | 'active' | 'past_due' | 'canceled';
@@ -195,8 +198,15 @@ export interface RewardRedemption {
   responseNote?: string;
 }
 
+export interface PasswordResetRecord {
+  tokenHash: string;
+  familyId: string;
+  expiresAt: string;
+  used: boolean;
+}
+
 export interface FamilySnapshot {
-  family: Omit<FamilyAccount, 'passwordHash'>;
+  family: Omit<FamilyAccount, 'passwordHash' | 'parentPinHash' | 'parentPinSalt'>;
   planConfig: PlanConfig;
   stripeConfigured: boolean;
   children: ChildProfile[];

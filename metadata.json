@@ -1,6 +1,6 @@
 {
   "name": "Rotina Mágica",
-  "description": "Aplicação familiar para organização lúdica de rotinas infantis com missões, estrelas, recompensas e acompanhamento pelos responsáveis.",
+  "description": "Plataforma de rotinas e hábitos infantis com missões, estrelas auditáveis, recompensas e acompanhamento seguro pelos responsáveis.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -67,7 +67,7 @@ export function canActivateChildProfile(
   planTier: PlanTier,
   editingChildId?: string
 ): { allowed: boolean; reason?: string; currentCount: number; maxAllowed: number } {
-  const config = PLAN_CONFIGS[planTier];
+  const config = PLAN_CONFIGS[planTier] || PLAN_CONFIGS.free;
   const activeCount = existingChildren.filter(
     (c) => c.familyId === familyId && c.status === 'active' && c.id !== editingChildId
   ).length;
@@ -97,7 +97,7 @@ export function canActivateMission(
   planTier: PlanTier,
   editingMissionId?: string
 ): { allowed: boolean; reason?: string; currentCount: number; maxAllowed: number } {
-  const config = PLAN_CONFIGS[planTier];
+  const config = PLAN_CONFIGS[planTier] || PLAN_CONFIGS.free;
   const activeCount = existingMissions.filter(
     (m) => m.familyId === familyId && m.status === 'active' && m.id !== editingMissionId
   ).length;
@@ -171,7 +171,7 @@ export function validateRewardRedemptionRequest(params: {
 
 /**
  * Define como transições de status de resgate funcionam e se devem estornar estrelas.
- * Quando a criança solicita um resgate, as estrelas são reservadas/debitadas imediatamente para evitar gasto duplo.
+ * Quando a criança solicita um resgate, as estrelas são debitadas imediatamente para evitar gasto duplo.
  * Se o resgate for 'rejected' (recusado pelos pais) ou 'canceled' (cancelado), as estrelas são integralmente estornadas uma única vez.
  */
 export function evaluateRedemptionTransition(
@@ -182,7 +182,6 @@ export function evaluateRedemptionTransition(
     return { valid: false, shouldRefundStars: false, reason: 'O resgate já está neste estado.' };
   }
 
-  // Estados finais não podem sofrer novas alterações
   if (currentStatus === 'delivered' || currentStatus === 'rejected' || currentStatus === 'canceled') {
     return {
       valid: false,

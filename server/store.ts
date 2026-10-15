@@ -7,10 +7,12 @@ import {
   FamilyAccount,
   Mission,
   MissionCompletion,
+  PasswordResetRecord,
   Reward,
   RewardRedemption,
   StarTransaction
 } from '../src/domain/types.ts';
+import { hashSecretSecure } from '../src/domain/security.ts';
 
 export interface DatabaseState {
   families: FamilyAccount[];
@@ -21,15 +23,11 @@ export interface DatabaseState {
   rewards: Reward[];
   redemptions: RewardRedemption[];
   sessions: { token: string; familyId: string; expiresAt: string }[];
-  passwordResetTokens: { email: string; code: string; expiresAt: string }[];
+  passwordResetTokens: PasswordResetRecord[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'rotina-magica-db.json');
-
-export function hashPassword(password: string, salt = 'rotina-magica-salt-v1'): string {
-  return crypto.scryptSync(password, salt, 64).toString('hex');
-}
 
 function getTodayDateKey(): string {
   const now = new Date();
@@ -48,13 +46,13 @@ function getPreviousDateKey(daysAgo: number): string {
   return `${y}-${m}-${d}`;
 }
 
-function createInitialDatabase(): DatabaseState {
+export function createInitialDatabase(): DatabaseState {
   const allDays = DAYS_OF_WEEK.map((d) => d.id);
   const todayKey = getTodayDateKey();
   const yesterdayKey = getPreviousDateKey(1);
   const twoDaysAgoKey = getPreviousDateKey(2);
 
-  // Família 1 (Padrão para exploração imediata - Plano Gratuito com 1 criança ativa)
+  // Família 1 (Demonstração / Testes - Plano Gratuito com 1 criança ativa)
   const fam1Id = 'fam-oliveira-01';
   const child1Id = 'child-leo-01';
 
@@ -68,8 +66,9 @@ function createInitialDatabase(): DatabaseState {
       familyName: 'Família Oliveira',
       guardianName: 'Mariana Oliveira',
       email: 'familia.oliveira@exemplo.com.br',
-      passwordHash: hashPassword('Rotina123!'),
-      parentPin: '1234',
+      passwordHash: hashSecretSecure('Rotina123!'),
+      parentPinHash: hashSecretSecure('1234'),
+      parentPinAttempts: 0,
       planTier: 'free',
       stripeSubscriptionStatus: 'inactive',
       createdAt: '2026-10-01T10:00:00.000Z'
@@ -79,8 +78,9 @@ function createInitialDatabase(): DatabaseState {
       familyName: 'Família Santos',
       guardianName: 'Carlos Santos',
       email: 'familia.santos@exemplo.com.br',
-      passwordHash: hashPassword('Santos123!'),
-      parentPin: '4321',
+      passwordHash: hashSecretSecure('Santos123!'),
+      parentPinHash: hashSecretSecure('4321'),
+      parentPinAttempts: 0,
       planTier: 'premium',
       stripeSubscriptionStatus: 'active',
       createdAt: '2026-10-02T10:00:00.000Z'
@@ -207,7 +207,6 @@ function createInitialDatabase(): DatabaseState {
       status: 'active',
       createdAt: '2026-10-01T10:22:00.000Z'
     },
-    // Missão da Família 2 (isolada)
     {
       id: 'mis-santos-01',
       familyId: fam2Id,
@@ -389,8 +388,6 @@ function createInitialDatabase(): DatabaseState {
     }
   ];
 
-  const redemptions: RewardRedemption[] = [];
-
   return {
     families,
     children,
@@ -398,7 +395,7 @@ function createInitialDatabase(): DatabaseState {
     completions,
     transactions,
     rewards,
-    redemptions,
+    redemptions: [],
     sessions: [],
     passwordResetTokens: []
   };
@@ -436,10 +433,6 @@ class PersistentStore {
     return selector(this.state);
   }
 
-  /**
-   * Executa uma transação atômica serializada e persiste em disco.
-   * Protege operações de saldo e conclusão contra chamadas simultâneas duplicadas.
-   */
   public async transact<T>(mutator: (db: DatabaseState) => T): Promise<T> {
     const run = async (): Promise<T> => {
       const snapshot = JSON.stringify(this.state);

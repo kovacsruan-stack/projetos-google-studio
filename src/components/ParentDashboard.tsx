@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
   Check,
-  Clock,
   Crown,
+  Download,
+  FileText,
   Gift,
   History,
   ListChecks,
@@ -11,7 +12,6 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
-  Star,
   Trash2,
   Users,
   X
@@ -95,9 +95,11 @@ interface ParentDashboardProps {
   onUpdateSettings: (data: {
     familyName: string;
     guardianName: string;
-    parentPin: string;
+    currentPin?: string;
+    newPin?: string;
   }) => Promise<void>;
   onDeleteAccount: () => Promise<void>;
+  onExportData?: () => Promise<void>;
   onStartCheckout: (cycle: 'monthly' | 'yearly') => Promise<{
     configured: boolean;
     error?: string;
@@ -122,6 +124,7 @@ export function ParentDashboard({
   onUpdateRedemptionStatus,
   onUpdateSettings,
   onDeleteAccount,
+  onExportData,
   onStartCheckout
 }: ParentDashboardProps) {
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -162,10 +165,11 @@ export function ParentDashboard({
   const [rewardChildId, setRewardChildId] = useState('all');
   const [rewardLimit, setRewardLimit] = useState('');
 
-  // Estado de Configurações e Assinatura
+  // Estado de Configurações, PIN Parental e Assinatura
   const [settingsFamilyName, setSettingsFamilyName] = useState(snapshot.family.familyName);
   const [settingsGuardianName, setSettingsGuardianName] = useState(snapshot.family.guardianName);
-  const [settingsPin, setSettingsPin] = useState(snapshot.family.parentPin);
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
   const [confirmDeleteText, setConfirmDeleteText] = useState('');
   const [billingFeedback, setBillingFeedback] = useState<{
     message: string;
@@ -288,7 +292,7 @@ export function ParentDashboard({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Top Bar Contract: 3 zonas (Brand 1 linha | 5 links single-line | 1 CTA Primário) */}
+      {/* Top Bar Contract: 3 zonas */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-8">
           <a
@@ -730,7 +734,7 @@ export function ParentDashboard({
                   </h2>
                   <button
                     type="button"
-                    onClick={() => onSelectTab('children')}
+                    onClick={() => handleTabChange('children')}
                     className="text-xs font-semibold text-slate-700 hover:text-slate-900 underline"
                   >
                     Gerenciar perfis
@@ -779,7 +783,7 @@ export function ParentDashboard({
           )}
 
           {/* =================================================================
-              ABA: PERFIS INFANTIS (4.2)
+              ABA: PERFIS INFANTIS
           ================================================================== */}
           {activeTab === 'children' && (
             <div className="space-y-6">
@@ -788,7 +792,7 @@ export function ParentDashboard({
                   Perfis Infantis
                 </h1>
                 <p className="text-sm text-slate-600">
-                  Cadastre, personalize o mascote ou arquive perfis. Coletamos apenas apelido e data de nascimento opcional para proteger a privacidade infantil.
+                  Cadastre, personalize o mascote ou arquive perfis. Coletamos apenas apelido e data de nascimento opcional para proteger a privacidade infantil (LGPD).
                 </p>
               </div>
 
@@ -808,7 +812,7 @@ export function ParentDashboard({
                 {!childLimitStatus.allowed && (
                   <button
                     type="button"
-                    onClick={() => onSelectTab('plans')}
+                    onClick={() => handleTabChange('plans')}
                     className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-semibold hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0"
                   >
                     Ver Plano Premium
@@ -990,7 +994,7 @@ export function ParentDashboard({
           )}
 
           {/* =================================================================
-              ABA: ROTINAS E MISSÕES (4.3)
+              ABA: ROTINAS E MISSÕES
           ================================================================== */}
           {activeTab === 'missions' && (
             <div className="space-y-6">
@@ -1284,7 +1288,7 @@ export function ParentDashboard({
           )}
 
           {/* =================================================================
-              ABA: RECOMPENSAS E RESGATES (4.5)
+              ABA: RECOMPENSAS E RESGATES
           ================================================================== */}
           {activeTab === 'rewards' && (
             <div className="space-y-6">
@@ -1549,7 +1553,7 @@ export function ParentDashboard({
           )}
 
           {/* =================================================================
-              ABA: EXTRATO DE ESTRELAS AUDITÁVEL (4.4)
+              ABA: EXTRATO DE ESTRELAS AUDITÁVEL
           ================================================================== */}
           {activeTab === 'history' && (
             <div className="space-y-6">
@@ -1603,7 +1607,7 @@ export function ParentDashboard({
           )}
 
           {/* =================================================================
-              ABA: PLANOS E MONETIZAÇÃO (SEÇÃO 5)
+              ABA: PLANOS E MONETIZAÇÃO
           ================================================================== */}
           {activeTab === 'plans' && (
             <div className="space-y-6">
@@ -1732,7 +1736,7 @@ export function ParentDashboard({
           )}
 
           {/* =================================================================
-              ABA: SEGURANÇA, PRIVACIDADE E DADOS (SEÇÃO 7)
+              ABA: SEGURANÇA, PRIVACIDADE E DADOS (LGPD)
           ================================================================== */}
           {activeTab === 'settings' && (
             <div className="space-y-6">
@@ -1741,7 +1745,7 @@ export function ParentDashboard({
                   Segurança, PIN Parental e Privacidade (LGPD)
                 </h1>
                 <p className="text-sm text-slate-600">
-                  Configure o PIN que protege o retorno da área infantil e gerencie a retenção ou exclusão definitiva dos dados da família.
+                  Configure o PIN que protege o retorno da área infantil com hash criptográfico e gerencie a retenção ou exclusão definitiva dos dados da família.
                 </p>
               </div>
 
@@ -1753,23 +1757,26 @@ export function ParentDashboard({
                     await onUpdateSettings({
                       familyName: settingsFamilyName,
                       guardianName: settingsGuardianName,
-                      parentPin: settingsPin
+                      currentPin: currentPin || undefined,
+                      newPin: newPin || undefined
                     });
                     setBannerSuccess('Configurações de segurança salvas com sucesso!');
+                    setCurrentPin('');
+                    setNewPin('');
                   } catch (err) {
                     setBannerError(
                       err instanceof Error ? err.message : 'Erro ao salvar configurações.'
                     );
                   }
                 }}
-                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
+                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5"
               >
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  Dados da Família e PIN de Acesso Parental
+                  Dados da Família e Atualização de PIN
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label
                       htmlFor="set-family-name"
@@ -1803,25 +1810,48 @@ export function ParentDashboard({
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                     />
                   </div>
+                </div>
 
-                  <div>
-                    <label
-                      htmlFor="set-pin"
-                      className="block text-xs font-semibold text-slate-700 mb-1.5"
-                    >
-                      PIN Parental (4 dígitos)
-                    </label>
-                    <input
-                      id="set-pin"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={4}
-                      pattern="\d{4}"
-                      required
-                      value={settingsPin}
-                      onChange={(e) => setSettingsPin(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
-                    />
+                <div className="pt-3 border-t border-slate-100">
+                  <h3 className="text-xs font-bold text-slate-900 mb-2">Alterar PIN Parental</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="set-cur-pin"
+                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                      >
+                        PIN Atual (Necessário apenas para alterar)
+                      </label>
+                      <input
+                        id="set-cur-pin"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={currentPin}
+                        onChange={(e) => setCurrentPin(e.target.value)}
+                        placeholder="••••"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="set-new-pin"
+                        className="block text-xs font-semibold text-slate-700 mb-1.5"
+                      >
+                        Novo PIN Parental (4 dígitos)
+                      </label>
+                      <input
+                        id="set-new-pin"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={newPin}
+                        onChange={(e) => setNewPin(e.target.value)}
+                        placeholder="••••"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1832,6 +1862,49 @@ export function ParentDashboard({
                   Salvar Configurações
                 </button>
               </form>
+
+              {/* Portabilidade de Dados e Privacidade LGPD */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-indigo-600" />
+                    Privacidade e Portabilidade de Dados (LGPD Art. 18)
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018), os responsáveis legais têm direito à portabilidade completa de todos os dados da família, perfis infantis, missões e histórico auditável de estrelas.
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs text-slate-700">
+                  <div className="flex items-center gap-2 font-semibold text-slate-900">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    <span>Compromisso de Proteção à Criança (Art. 14 da LGPD)</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Os dados das crianças são tratados com sigilo rigoroso no núcleo familiar sob consentimento do responsável. O Rotina Mágica não monetiza dados, não rastreia comportamento para anunciantes e não expõe dados publicamente.
+                  </p>
+                </div>
+
+                {onExportData && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await onExportData();
+                          setBannerSuccess('Arquivo de portabilidade LGPD (JSON) baixado com sucesso!');
+                        } catch (err) {
+                          setBannerError(err instanceof Error ? err.message : 'Erro ao exportar dados.');
+                        }
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition-colors cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      Baixar Relatório Completo de Dados (JSON)
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* Exclusão de Conta e Dados */}
               <div className="bg-white border border-rose-200 rounded-2xl p-6 space-y-4">
