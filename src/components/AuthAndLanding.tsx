@@ -27,8 +27,8 @@ export function AuthAndLanding({
   onEnterDemoFamily
 }: AuthAndLandingProps) {
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover' | 'resetWithToken'>('login');
-  const [email, setEmail] = useState('familia.oliveira@exemplo.com.br');
-  const [password, setPassword] = useState('Rotina123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [familyName, setFamilyName] = useState('');
   const [guardianName, setGuardianName] = useState('');
   const [parentPin, setParentPin] = useState('');
