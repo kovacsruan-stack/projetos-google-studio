@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {
+import { DAYS_OF_WEEK } from '../src/domain/types.ts';
+import type {
   ChildProfile,
-  DAYS_OF_WEEK,
   FamilyAccount,
   Mission,
   MissionCompletion,
@@ -401,6 +401,67 @@ export function createInitialDatabase(): DatabaseState {
   };
 }
 
+export interface MigrationResult {
+  migratedCount: number;
+  details: string[];
+}
+
+/**
+ * Migra contas de usuários existentes garantindo que qualquer PIN legado
+ * em texto plano ou formato inseguro seja convertido para hash scrypt com salt aleatório.
+ */
+export function migrateExistingUsersPin(db: DatabaseState): MigrationResult {
+  let migratedCount = 0;
+  const details: string[] = [];
+
+  if (!db.families || !Array.isArray(db.families)) {
+    return { migratedCount: 0, details };
+  }
+
+  for (const family of db.families) {
+    const rawFam = family as Record<string, any>;
+    let changed = false;
+
+    // 1. Migração de campo legado parentPin em texto plano
+    if (typeof rawFam.parentPin === 'string' && rawFam.parentPin.trim().length > 0) {
+      const pinCandidate = rawFam.parentPin.trim();
+      if (/^\d{4}$/.test(pinCandidate)) {
+        family.parentPinHash = hashSecretSecure(pinCandidate);
+        details.push(`Família ${family.id}: parentPin em texto plano migrado para hash scrypt seguro.`);
+        changed = true;
+      }
+      delete rawFam.parentPin;
+    }
+
+    // 2. Se parentPinHash estiver em texto plano (ex.: exatamente 4 dígitos)
+    if (typeof family.parentPinHash === 'string' && /^\d{4}$/.test(family.parentPinHash.trim())) {
+      const plainPin = family.parentPinHash.trim();
+      family.parentPinHash = hashSecretSecure(plainPin);
+      details.push(`Família ${family.id}: parentPinHash de 4 dígitos em texto plano migrado para hash scrypt com salt aleatório.`);
+      changed = true;
+    }
+
+    // 3. Se parentPinHash estiver ausente ou vazio
+    if (!family.parentPinHash || typeof family.parentPinHash !== 'string' || family.parentPinHash.trim() === '') {
+      family.parentPinHash = hashSecretSecure('0000');
+      details.push(`Família ${family.id}: PIN ausente inicializado com hash scrypt seguro.`);
+      changed = true;
+    }
+
+    // 4. Garantir integridade de parentPinAttempts
+    if (typeof family.parentPinAttempts !== 'number') {
+      family.parentPinAttempts = 0;
+      changed = true;
+    }
+
+    if (changed) {
+      migratedCount++;
+    }
+  }
+
+  return { migratedCount, details };
+}
+
 class PersistentStore {
   private state: DatabaseState;
   private lockQueue: Promise<unknown> = Promise.resolve();
@@ -413,6 +474,10 @@ class PersistentStore {
       try {
         const raw = fs.readFileSync(DB_FILE, 'utf-8');
         this.state = JSON.parse(raw) as DatabaseState;
+        const migration = migrateExistingUsersPin(this.state);
+        if (migration.migratedCount > 0) {
+          this.flushToDisk();
+        }
       } catch {
         this.state = createInitialDatabase();
         this.flushToDisk();

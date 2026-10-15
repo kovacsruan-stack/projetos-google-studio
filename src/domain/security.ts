@@ -29,13 +29,23 @@ export function verifySecret(secret: string, storedHash: string): boolean {
     return crypto.timingSafeEqual(a, b);
   }
 
+  // Suporte a formato legado em texto plano (migração transparente sem perda de acesso)
+  if (!storedHash.startsWith('scrypt$') && storedHash.length < 32) {
+    if (storedHash.length !== secret.length) return false;
+    return crypto.timingSafeEqual(Buffer.from(secret), Buffer.from(storedHash));
+  }
+
   // Formato legado com salt fixo
   const legacySalt = 'rotina-magica-salt-v1';
-  const computed = crypto.scryptSync(secret, legacySalt, 64).toString('hex');
-  const a = Buffer.from(computed, 'hex');
-  const b = Buffer.from(storedHash, 'hex');
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  try {
+    const computed = crypto.scryptSync(secret, legacySalt, 64).toString('hex');
+    const a = Buffer.from(computed, 'hex');
+    const b = Buffer.from(storedHash, 'hex');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
 
 /**

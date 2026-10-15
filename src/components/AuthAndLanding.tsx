@@ -217,6 +217,7 @@ export function AuthAndLanding({
                   onClick={() => {
                     setAuthMode('login');
                     setError(null);
+                    setSuccessMsg(null);
                   }}
                   className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
                     authMode === 'login'
@@ -231,6 +232,14 @@ export function AuthAndLanding({
                   onClick={() => {
                     setAuthMode('register');
                     setError(null);
+                    setSuccessMsg(null);
+                    // Garante que o formulário de cadastro inicie 100% limpo sem valores padrão
+                    setEmail('');
+                    setPassword('');
+                    setFamilyName('');
+                    setGuardianName('');
+                    setParentPin('');
+                    setLgpdConsent(false);
                   }}
                   className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
                     authMode === 'register'
@@ -245,6 +254,7 @@ export function AuthAndLanding({
                   onClick={() => {
                     setAuthMode('recover');
                     setError(null);
+                    setSuccessMsg(null);
                   }}
                   className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
                     authMode === 'recover' || authMode === 'resetWithToken'
@@ -394,8 +404,8 @@ export function AuthAndLanding({
                         required
                         value={parentPin}
                         onChange={(e) => setParentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                        placeholder="Ex: 9482"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
+                        placeholder="••••"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums tracking-widest"
                       />
                       <p className="text-[11px] text-slate-500 mt-1">
                         Defina um código numérico de 4 dígitos conhecido apenas pelos pais ou responsáveis.

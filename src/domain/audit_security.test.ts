@@ -231,3 +231,85 @@ test('validateRewardRedemptionRequest rejeita resgate quando a recompensa perten
   assert.equal(validation.allowed, false);
   assert.match(validation.reason || '', /outra família/i);
 });
+
+// -----------------------------------------------------------------------------
+// 7. MIGRAÇÃO DE USUÁRIOS EXISTENTES: Converte PIN em texto plano para hash scrypt sem perda de acesso
+// -----------------------------------------------------------------------------
+test('migrateExistingUsersPin converte PINs legados para hash scrypt seguro e preserva o acesso', async () => {
+  const { migrateExistingUsersPin } = await import('../../server/store.ts');
+
+  const legacyDatabaseState: any = {
+    families: [
+      {
+        id: 'fam-legacy-01',
+        familyName: 'Família Legada 1',
+        guardianName: 'João',
+        email: 'joao.legado@exemplo.com',
+        passwordHash: hashSecretSecure('Senha123!'),
+        parentPin: '7821', // Propriedade legada em texto plano
+        createdAt: '2026-09-01T10:00:00Z'
+      },
+      {
+        id: 'fam-legacy-02',
+        familyName: 'Família Legada 2',
+        guardianName: 'Maria',
+        email: 'maria.legado@exemplo.com',
+        passwordHash: hashSecretSecure('Senha123!'),
+        parentPinHash: '4321', // parentPinHash salvo como 4 dígitos puros em texto plano
+        createdAt: '2026-09-02T10:00:00Z'
+      },
+      {
+        id: 'fam-modern-03',
+        familyName: 'Família Moderna 3',
+        guardianName: 'Lucas',
+        email: 'lucas.moderno@exemplo.com',
+        passwordHash: hashSecretSecure('Senha123!'),
+        parentPinHash: hashSecretSecure('9988'), // Já em formato seguro moderno
+        parentPinAttempts: 0,
+        createdAt: '2026-10-01T10:00:00Z'
+      }
+    ],
+    children: [],
+    missions: [],
+    completions: [],
+    transactions: [],
+    rewards: [],
+    redemptions: [],
+    sessions: [],
+    passwordResetTokens: []
+  };
+
+  const modernOriginalHash = legacyDatabaseState.families[2].parentPinHash;
+
+  // Executa migração
+  const migrationResult = migrateExistingUsersPin(legacyDatabaseState);
+
+  assert.equal(migrationResult.migratedCount, 2, 'Deve migrar exatamente as 2 contas legadas');
+
+  const fam1 = legacyDatabaseState.families[0];
+  const fam2 = legacyDatabaseState.families[1];
+  const fam3 = legacyDatabaseState.families[2];
+
+  // Verificação Família 1
+  assert.equal(fam1.parentPin, undefined, 'Propriedade legada em texto plano deve ser excluída');
+  assert.equal(typeof fam1.parentPinHash, 'string');
+  assert.equal(fam1.parentPinHash.startsWith('scrypt$'), true, 'PIN da Família 1 deve ser convertido para hash scrypt');
+  assert.equal(fam1.parentPinHash.includes('7821'), false, 'Hash não pode conter o PIN em texto plano');
+  assert.equal(verifySecret('7821', fam1.parentPinHash), true, 'Usuário da Família 1 deve conseguir autenticar com seu PIN original');
+  assert.equal(fam1.parentPinAttempts, 0);
+
+  // Verificação Família 2
+  assert.equal(fam2.parentPinHash.startsWith('scrypt$'), true, 'PIN da Família 2 deve ser convertido para hash scrypt');
+  assert.equal(fam2.parentPinHash.includes('4321'), false, 'Hash não pode conter o PIN em texto plano');
+  assert.equal(verifySecret('4321', fam2.parentPinHash), true, 'Usuário da Família 2 deve conseguir autenticar com seu PIN original');
+  assert.equal(fam2.parentPinAttempts, 0);
+
+  // Verificação Família 3 (moderna não alterada)
+  assert.equal(fam3.parentPinHash, modernOriginalHash, 'Conta moderna não deve ter o hash alterado desnecessariamente');
+  assert.equal(verifySecret('9988', fam3.parentPinHash), true);
+
+  // Executar a migração uma segunda vez deve ser idempotente (0 migradas)
+  const secondRun = migrateExistingUsersPin(legacyDatabaseState);
+  assert.equal(secondRun.migratedCount, 0, 'Segunda execução da migração deve ser estritamente idempotente');
+});
+

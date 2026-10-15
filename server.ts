@@ -440,6 +440,12 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
   const { pin } = req.body as { pin?: string };
   const familyId = req.familyId!;
 
+  const cleanPin = typeof pin === 'string' ? pin.trim() : '';
+  if (!/^\d{4}$/.test(cleanPin)) {
+    res.status(400).json({ error: 'O PIN parental deve conter exatamente 4 dígitos numéricos.' });
+    return;
+  }
+
   try {
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -455,7 +461,7 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
         );
       }
 
-      const isMatch = verifySecret((pin || '').trim(), fam.parentPinHash);
+      const isMatch = verifySecret(cleanPin, fam.parentPinHash);
 
       if (!isMatch) {
         const attempts = (fam.parentPinAttempts || 0) + 1;
@@ -474,6 +480,11 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
       // Sucesso: reseta contador de tentativas
       fam.parentPinAttempts = 0;
       fam.parentPinLockedUntil = undefined;
+
+      // Migração em tempo de execução: se a conta ainda possuía formato legado, atualiza para scrypt com salt aleatório
+      if (needsSecretRehash(fam.parentPinHash)) {
+        fam.parentPinHash = hashSecretSecure(cleanPin);
+      }
     });
 
     res.json({ ok: true });
