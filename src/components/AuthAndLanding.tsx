@@ -1,0 +1,421 @@
+import React, { useState } from 'react';
+import { Check, Lock, ShieldCheck, Sparkles, Star } from 'lucide-react';
+import { PLAN_CONFIGS } from '../domain/types';
+import { MascotAvatar } from './MascotAvatar';
+
+interface AuthAndLandingProps {
+  onLogin: (email: string, password: string) => Promise<void>;
+  onRegister: (data: {
+    familyName: string;
+    guardianName: string;
+    email: string;
+    password: string;
+    parentPin: string;
+  }) => Promise<void>;
+  onRecoverPassword: (email: string, newPassword: string) => Promise<string>;
+  onEnterDemoFamily: () => Promise<void>;
+}
+
+export function AuthAndLanding({
+  onLogin,
+  onRegister,
+  onRecoverPassword,
+  onEnterDemoFamily
+}: AuthAndLandingProps) {
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [email, setEmail] = useState('familia.oliveira@exemplo.com.br');
+  const [password, setPassword] = useState('Rotina123!');
+  const [familyName, setFamilyName] = useState('');
+  const [guardianName, setGuardianName] = useState('');
+  const [parentPin, setParentPin] = useState('1234');
+  const [error, setError] = useState<string | null>(null);
+  const [recoverySuccess, setRecoverySuccess] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setRecoverySuccess(null);
+    setLoading(true);
+    try {
+      if (authMode === 'login') {
+        await onLogin(email, password);
+      } else if (authMode === 'register') {
+        await onRegister({
+          familyName,
+          guardianName,
+          email,
+          password,
+          parentPin
+        });
+      } else {
+        const msg = await onRecoverPassword(email, password);
+        setRecoverySuccess(msg);
+        setAuthMode('login');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ocorreu um erro. Verifique os dados.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {/* Top Bar Contract: 3 zonas (Brand 1 linha | links single-line | 1 CTA Primário) */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-6 py-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-8">
+          <a
+            href="#top"
+            className="text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap shrink-0"
+          >
+            Rotina Mágica
+          </a>
+
+          <nav
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            aria-label="Navegação Institucional"
+          >
+            <a
+              href="#como-funciona"
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Como Funciona
+            </a>
+            <a
+              href="#experiencia-infantil"
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Experiência Infantil
+            </a>
+            <a
+              href="#planos"
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Planos
+            </a>
+            <a
+              href="#seguranca"
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Privacidade
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onEnterDemoFamily}
+              className="px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Acessar Conta Demonstração
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-12 space-y-16">
+        {/* Hero Split: Apresentação + Formulário de Autenticação Real */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+          <div className="lg:col-span-7 flex flex-col justify-between bg-white border border-slate-200 rounded-3xl p-8 md:p-10">
+            <div className="space-y-6">
+              <p className="text-xs font-semibold text-amber-700">
+                Organização familiar lúdica, positiva e segura
+              </p>
+              <h1 className="text-3xl md:text-5xl font-bold text-slate-900 font-display leading-tight">
+                Transforme os hábitos diários das crianças em conquistas cheias de estrelas.
+              </h1>
+              <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
+                Com o Rotina Mágica, os responsáveis organizam horários, missões e recompensas em um painel administrativo dedicado, enquanto as crianças vivenciam uma jornada divertida, sem distrações ou punições.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <p className="text-sm font-bold text-slate-900">Missões Visuais</p>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Higiene, estudos, sono e organização com horários claros.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <p className="text-sm font-bold text-slate-900">Estrelas Auditáveis</p>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Saldo protegido contra duplicidades e com histórico completo.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <p className="text-sm font-bold text-slate-900">Separação por PIN</p>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Área infantil isolada das configurações e pagamentos dos pais.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-8 mt-8 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <MascotAvatar avatarId="fox" size="md" />
+                <MascotAvatar avatarId="owl" size="md" />
+                <div className="text-xs text-slate-600">
+                  <p className="font-semibold text-slate-900">Pronto para testar agora?</p>
+                  <p>Entre com a Família Oliveira pré-configurada ou crie sua conta.</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onEnterDemoFamily}
+                className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs whitespace-nowrap cursor-pointer"
+              >
+                Testar Família Oliveira (1 Clique)
+              </button>
+            </div>
+          </div>
+
+          {/* Card de Login / Cadastro / Recuperação */}
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-8 flex flex-col justify-between">
+            <div className="space-y-6">
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setError(null);
+                  }}
+                  className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                    authMode === 'login'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Entrar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('register');
+                    setError(null);
+                  }}
+                  className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                    authMode === 'register'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Criar Conta Familiar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('recover');
+                    setError(null);
+                  }}
+                  className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                    authMode === 'recover'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Recuperar Senha
+                </button>
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 font-display">
+                  {authMode === 'login'
+                    ? 'Acesso dos Responsáveis'
+                    : authMode === 'register'
+                    ? 'Cadastro da Família'
+                    : 'Redefinir Senha de Acesso'}
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  {authMode === 'login'
+                    ? 'Use sua conta familiar ou os dados de demonstração preenchidos.'
+                    : authMode === 'register'
+                    ? 'Crie um ambiente isolado e seguro para a rotina das suas crianças.'
+                    : 'Informe o e-mail da família e defina uma nova senha segura.'}
+                </p>
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-900"
+                >
+                  {error}
+                </div>
+              )}
+
+              {recoverySuccess && (
+                <div
+                  role="status"
+                  className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900"
+                >
+                  {recoverySuccess}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {authMode === 'register' && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="auth-family-name"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Nome da Família *
+                      </label>
+                      <input
+                        id="auth-family-name"
+                        type="text"
+                        required
+                        value={familyName}
+                        onChange={(e) => setFamilyName(e.target.value)}
+                        placeholder="Ex.: Família Silva"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="auth-guardian-name"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Seu Nome (Responsável) *
+                      </label>
+                      <input
+                        id="auth-guardian-name"
+                        type="text"
+                        required
+                        value={guardianName}
+                        onChange={(e) => setGuardianName(e.target.value)}
+                        placeholder="Ex.: Ana Silva"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="auth-email"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    E-mail do Responsável *
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="responsavel@exemplo.com.br"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="auth-password"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    {authMode === 'recover' ? 'Nova Senha (mín. 6 caracteres) *' : 'Senha *'}
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+
+                {authMode === 'register' && (
+                  <div>
+                    <label
+                      htmlFor="auth-pin"
+                      className="block text-xs font-semibold text-slate-700 mb-1"
+                    >
+                      PIN Parental de 4 dígitos (para sair do Modo Criança) *
+                    </label>
+                    <input
+                      id="auth-pin"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      required
+                      value={parentPin}
+                      onChange={(e) => setParentPin(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {loading
+                    ? 'Processando...'
+                    : authMode === 'login'
+                    ? 'Entrar no Painel da Família'
+                    : authMode === 'register'
+                    ? 'Criar Conta Familiar Gratuita'
+                    : 'Atualizar Senha'}
+                </button>
+              </form>
+            </div>
+
+            <div className="pt-6 mt-6 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Dados isolados por família com proteção de sessão no servidor.</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Seção Planos e Transparência Comercial */}
+        <section id="planos" className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900 font-display">
+              Planos Simples para Cada Fase da Família
+            </h2>
+            <p className="text-sm text-slate-600">
+              Comece gratuitamente com 1 perfil infantil e até 10 missões ativas.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <h3 className="text-lg font-bold text-slate-900">{PLAN_CONFIGS.free.name}</h3>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums">Grátis</p>
+              <ul className="space-y-2 text-xs text-slate-600">
+                {PLAN_CONFIGS.free.features.map((f) => (
+                  <li key={f} className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <h3 className="text-lg font-bold text-slate-900">{PLAN_CONFIGS.premium.name}</h3>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums">
+                R$ 14,90/mês <span className="text-xs font-normal text-slate-500">ou R$ 119,90/ano</span>
+              </p>
+              <ul className="space-y-2 text-xs text-slate-600">
+                {PLAN_CONFIGS.premium.features.map((f) => (
+                  <li key={f} className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

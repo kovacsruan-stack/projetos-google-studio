@@ -1,0 +1,443 @@
+{
+  "families": [
+    {
+      "id": "fam-oliveira-01",
+      "familyName": "Família Oliveira",
+      "guardianName": "Mariana Oliveira",
+      "email": "familia.oliveira@exemplo.com.br",
+      "passwordHash": "9759a952295525021cca129da38f43a2fb5d1ab784dcf1441e5bf17df32b87ed1a70dc365c0c9bf33ca3af92a51cbb2a98d8c3a25a37d7b4c74bd2678725adab",
+      "parentPin": "1234",
+      "planTier": "free",
+      "stripeSubscriptionStatus": "inactive",
+      "createdAt": "2026-10-01T10:00:00.000Z"
+    },
+    {
+      "id": "fam-santos-02",
+      "familyName": "Família Santos",
+      "guardianName": "Carlos Santos",
+      "email": "familia.santos@exemplo.com.br",
+      "passwordHash": "8887ba2a49efd662b6baca895b15e4708a337da8f1bc4a2438bc23bbee4ddf1b7ddf1d3f0acfa643d3e1f36f3e1683205caf2958906e02e8e02d17927d75b52e",
+      "parentPin": "4321",
+      "planTier": "premium",
+      "stripeSubscriptionStatus": "active",
+      "createdAt": "2026-10-02T10:00:00.000Z"
+    }
+  ],
+  "children": [
+    {
+      "id": "child-leo-01",
+      "familyId": "fam-oliveira-01",
+      "name": "Léo",
+      "birthDate": "2018-05-14",
+      "avatarId": "fox",
+      "themeColor": "amber",
+      "status": "active",
+      "createdAt": "2026-10-01T10:05:00.000Z"
+    },
+    {
+      "id": "child-maya-02",
+      "familyId": "fam-santos-02",
+      "name": "Maya",
+      "birthDate": "2017-09-20",
+      "avatarId": "owl",
+      "themeColor": "violet",
+      "status": "active",
+      "createdAt": "2026-10-02T10:05:00.000Z"
+    }
+  ],
+  "missions": [
+    {
+      "id": "mis-01",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "title": "Escovar os dentes após o café",
+      "description": "Usar o fio dental e escovar com capricho por 2 minutinhos.",
+      "category": "Higiene",
+      "icon": "sparkles",
+      "starsReward": 5,
+      "daysOfWeek": [
+        "dom",
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab"
+      ],
+      "scheduledTime": "07:30",
+      "frequency": "daily",
+      "requiresApproval": false,
+      "status": "active",
+      "createdAt": "2026-10-01T10:10:00.000Z"
+    },
+    {
+      "id": "mis-02",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "title": "Arrumar a cama e o quarto",
+      "description": "Esticar o lençol e guardar os pijamas na gaveta.",
+      "category": "Organização",
+      "icon": "bed",
+      "starsReward": 10,
+      "daysOfWeek": [
+        "dom",
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab"
+      ],
+      "scheduledTime": "08:00",
+      "frequency": "daily",
+      "requiresApproval": false,
+      "status": "active",
+      "createdAt": "2026-10-01T10:12:00.000Z"
+    },
+    {
+      "id": "mis-03",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "title": "Comer frutas e verduras no almoço",
+      "description": "Experimentar pelo menos duas cores diferentes no prato.",
+      "category": "Alimentação",
+      "icon": "apple",
+      "starsReward": 10,
+      "daysOfWeek": [
+        "dom",
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab"
+      ],
+      "scheduledTime": "12:30",
+      "frequency": "daily",
+      "requiresApproval": false,
+      "status": "active",
+      "createdAt": "2026-10-01T10:15:00.000Z"
+    },
+    {
+      "id": "mis-04",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "title": "Leitura e lição de casa",
+      "description": "Ler um capítulo do livro favorito e concluir as tarefas da escola.",
+      "category": "Escola e estudos",
+      "icon": "book",
+      "starsReward": 15,
+      "daysOfWeek": [
+        "dom",
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab"
+      ],
+      "scheduledTime": "15:00",
+      "frequency": "daily",
+      "requiresApproval": true,
+      "status": "active",
+      "createdAt": "2026-10-01T10:18:00.000Z"
+    },
+    {
+      "id": "mis-05",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "title": "Guardar os brinquedos na caixa",
+      "description": "Deixar o tapete da sala livre antes do jantar.",
+      "category": "Responsabilidades em casa",
+      "icon": "box",
+      "starsReward": 10,
+      "daysOfWeek": [
+        "dom",
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab"
+      ],
+      "scheduledTime": "18:30",
+      "frequency": "daily",
+      "requiresApproval": true,
+      "status": "active",
+      "createdAt": "2026-10-01T10:20:00.000Z"
+    },
+    {
+      "id": "mis-06",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "title": "Preparar para dormir no horário",
+      "description": "Colocar o pijama, escovar os dentes da noite e escolher a história.",
+      "category": "Sono",
+      "icon": "moon",
+      "starsReward": 10,
+      "daysOfWeek": [
+        "dom",
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab"
+      ],
+      "scheduledTime": "20:30",
+      "frequency": "daily",
+      "requiresApproval": false,
+      "status": "active",
+      "createdAt": "2026-10-01T10:22:00.000Z"
+    },
+    {
+      "id": "mis-santos-01",
+      "familyId": "fam-santos-02",
+      "childId": "child-maya-02",
+      "title": "Treino de natação",
+      "description": "Separar touca e óculos.",
+      "category": "Atividade física",
+      "icon": "heart",
+      "starsReward": 20,
+      "daysOfWeek": [
+        "dom",
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab"
+      ],
+      "scheduledTime": "16:00",
+      "frequency": "daily",
+      "requiresApproval": false,
+      "status": "active",
+      "createdAt": "2026-10-02T10:22:00.000Z"
+    }
+  ],
+  "completions": [
+    {
+      "id": "comp-prev-1",
+      "familyId": "fam-oliveira-01",
+      "missionId": "mis-01",
+      "childId": "child-leo-01",
+      "dateKey": "2026-10-13",
+      "status": "approved",
+      "starsAwarded": 5,
+      "completedAt": "2026-10-13T07:35:00.000Z",
+      "reviewedAt": "2026-10-13T07:35:00.000Z"
+    },
+    {
+      "id": "comp-prev-2",
+      "familyId": "fam-oliveira-01",
+      "missionId": "mis-02",
+      "childId": "child-leo-01",
+      "dateKey": "2026-10-13",
+      "status": "approved",
+      "starsAwarded": 10,
+      "completedAt": "2026-10-13T08:10:00.000Z",
+      "reviewedAt": "2026-10-13T08:10:00.000Z"
+    },
+    {
+      "id": "comp-prev-3",
+      "familyId": "fam-oliveira-01",
+      "missionId": "mis-04",
+      "childId": "child-leo-01",
+      "dateKey": "2026-10-14",
+      "status": "approved",
+      "starsAwarded": 15,
+      "completedAt": "2026-10-14T15:40:00.000Z",
+      "reviewedAt": "2026-10-14T16:00:00.000Z"
+    },
+    {
+      "id": "comp-today-1",
+      "familyId": "fam-oliveira-01",
+      "missionId": "mis-01",
+      "childId": "child-leo-01",
+      "dateKey": "2026-10-15",
+      "status": "approved",
+      "starsAwarded": 5,
+      "completedAt": "2026-10-15T07:32:00.000Z",
+      "reviewedAt": "2026-10-15T07:32:00.000Z"
+    },
+    {
+      "id": "comp-today-pending",
+      "familyId": "fam-oliveira-01",
+      "missionId": "mis-04",
+      "childId": "child-leo-01",
+      "dateKey": "2026-10-15",
+      "status": "approved",
+      "starsAwarded": 15,
+      "completedAt": "2026-10-15T15:20:00.000Z",
+      "reviewedAt": "2026-10-15T20:33:02.529Z"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx-init-1",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "type": "mission_reward",
+      "amount": 5,
+      "description": "Missão concluída: Escovar os dentes após o café",
+      "referenceId": "comp-prev-1",
+      "createdAt": "2026-10-13T07:35:00.000Z"
+    },
+    {
+      "id": "tx-init-2",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "type": "mission_reward",
+      "amount": 10,
+      "description": "Missão concluída: Arrumar a cama e o quarto",
+      "referenceId": "comp-prev-2",
+      "createdAt": "2026-10-13T08:10:00.000Z"
+    },
+    {
+      "id": "tx-init-3",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "type": "mission_reward",
+      "amount": 15,
+      "description": "Missão aprovada: Leitura e lição de casa",
+      "referenceId": "comp-prev-3",
+      "createdAt": "2026-10-14T16:00:00.000Z"
+    },
+    {
+      "id": "tx-init-4",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "type": "mission_reward",
+      "amount": 5,
+      "description": "Missão concluída: Escovar os dentes após o café",
+      "referenceId": "comp-today-1",
+      "createdAt": "2026-10-15T07:32:00.000Z"
+    },
+    {
+      "id": "tx-santos-1",
+      "familyId": "fam-santos-02",
+      "childId": "child-maya-02",
+      "type": "mission_reward",
+      "amount": 40,
+      "description": "Missão concluída: Treino de natação",
+      "referenceId": "comp-santos-1",
+      "createdAt": "2026-10-15T10:00:00.000Z"
+    },
+    {
+      "id": "tx-58e96915",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-leo-01",
+      "type": "mission_reward",
+      "amount": 15,
+      "description": "Missão aprovada: Leitura e lição de casa",
+      "referenceId": "comp-today-pending",
+      "createdAt": "2026-10-15T20:33:02.529Z"
+    }
+  ],
+  "rewards": [
+    {
+      "id": "rew-01",
+      "familyId": "fam-oliveira-01",
+      "authorizedChildId": "all",
+      "title": "Escolher o filme da sexta-feira",
+      "description": "Direito a escolher o filme da sessão pipoca em família.",
+      "icon": "film",
+      "costStars": 25,
+      "available": true,
+      "redemptionLimit": 4,
+      "redemptionsCount": 0,
+      "createdAt": "2026-10-01T11:00:00.000Z"
+    },
+    {
+      "id": "rew-02",
+      "familyId": "fam-oliveira-01",
+      "authorizedChildId": "child-leo-01",
+      "title": "30 minutos extras de bicicleta no parque",
+      "description": "Passeio especial no sábado de manhã.",
+      "icon": "bike",
+      "costStars": 30,
+      "available": true,
+      "redemptionLimit": 2,
+      "redemptionsCount": 0,
+      "createdAt": "2026-10-01T11:05:00.000Z"
+    },
+    {
+      "id": "rew-03",
+      "familyId": "fam-oliveira-01",
+      "authorizedChildId": "all",
+      "title": "Acampamento de cabaninha na sala",
+      "description": "Montar cabana com lençóis e lanterna para ler histórias.",
+      "icon": "tent",
+      "costStars": 50,
+      "available": true,
+      "redemptionsCount": 0,
+      "createdAt": "2026-10-01T11:10:00.000Z"
+    },
+    {
+      "id": "rew-04",
+      "familyId": "fam-oliveira-01",
+      "authorizedChildId": "all",
+      "title": "Preparar panquecas divertidas no domingo",
+      "description": "Cozinhar junto com os responsáveis no café da manhã.",
+      "icon": "utensils",
+      "costStars": 20,
+      "available": true,
+      "redemptionsCount": 0,
+      "createdAt": "2026-10-01T11:12:00.000Z"
+    }
+  ],
+  "redemptions": [],
+  "sessions": [
+    {
+      "token": "195e355698336e756833462352819e4ffda12696a12002e2b971a7a049fcb9f7",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:32:31.129Z"
+    },
+    {
+      "token": "9936befdddb4fa0098105673476ea4858a0bcef1b027f8f747fe91946e675730",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:32:45.509Z"
+    },
+    {
+      "token": "78b3dc30921cb02fd10123b6a054b7fcfab106e35c405b8c43e4b59301ef0547",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:33:00.947Z"
+    },
+    {
+      "token": "f1a59a24eb75a4d6ff2c20a9ce346816754896f05bcbdfac8dd5681c4bf2d8a7",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:34:39.990Z"
+    },
+    {
+      "token": "feb5dc12f1486ad485efbaca3cc636da3103ac2eff350ea3f772663baf65f20b",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:34:52.727Z"
+    },
+    {
+      "token": "a006d54c3e088f89d9c86d77242f2607d9bda8e22b5010aecb0a798fab0a374b",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:35:04.405Z"
+    },
+    {
+      "token": "be63f5379cbbc548da0e4cadf0006d98e40119832d8f04a49311caec2591269d",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:36:30.275Z"
+    },
+    {
+      "token": "d807dfcebbfe3c9196a00ea4f227cdc02a0dde2f8408f96cf56986a9c8119959",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:36:40.934Z"
+    },
+    {
+      "token": "d9cbc1fa65926c03689d9b47cd37d5771236d51fae60fb146d84e5e228b7854f",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:37:04.582Z"
+    },
+    {
+      "token": "de61fcfb24eab6af5f6a3a4862d41c00b73996c0cf24cdd8cf16766b8b333922",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-22T20:38:10.438Z"
+    }
+  ],
+  "passwordResetTokens": []
+}
