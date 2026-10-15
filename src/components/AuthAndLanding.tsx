@@ -145,7 +145,8 @@ export function AuthAndLanding({
               onClick={onEnterDemoFamily}
               className="min-h-11 px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Acessar Conta Demonstração
+              <span className="sm:hidden">Demonstração</span>
+              <span className="hidden sm:inline">Acessar Conta Demonstração</span>
             </button>
           </div>
         </div>
@@ -203,7 +204,8 @@ export function AuthAndLanding({
                 onClick={onEnterDemoFamily}
                 className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs whitespace-nowrap cursor-pointer"
               >
-                Testar Família Oliveira (1 Clique)
+                <span className="sm:hidden">Testar demonstração</span>
+                <span className="hidden sm:inline">Testar Família Oliveira (1 Clique)</span>
               </button>
             </div>
           </div>
