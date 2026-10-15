@@ -293,8 +293,8 @@ export function ParentDashboard({
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Top Bar Contract: 3 zonas */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 py-3 sm:py-4">
+        <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-3 sm:gap-8">
           <a
             href="#overview"
             onClick={(e) => {
