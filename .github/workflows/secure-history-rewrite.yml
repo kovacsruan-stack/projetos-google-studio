@@ -62,6 +62,10 @@ jobs:
           git ls-remote --heads --tags "https://github.com/${GITHUB_REPOSITORY}.git" > history-cleanup/refs-before.tsv
           test -s history-cleanup/refs-before.tsv
           git clone --mirror "https://github.com/${GITHUB_REPOSITORY}.git" history-cleanup/repository.git
+          if ! git -C history-cleanup/repository.git rev-list --objects --all | grep -F " $TARGET_PATH"; then
+            echo "::error::O caminho auditado não foi encontrado no histórico; nenhuma reescrita será feita."
+            exit 1
+          fi
           git -C history-cleanup/repository.git bundle create ../backup.bundle --all
           openssl enc -aes-256-cbc -pbkdf2 -salt \
             -in history-cleanup/backup.bundle \
@@ -94,18 +98,37 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          while IFS=$'\t' read -r old_sha ref; do
+          push_options=(--atomic)
+          refspecs=()
+          while IFS=
+
+      - name: Upload encrypted recovery bundle and audit manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-history-backup-${{ github.run_id }}
+          path: |
+            history-cleanup/backup.bundle.enc
+            history-cleanup/backup.sha256
+            history-cleanup/refs-before.tsv
+          retention-days: 7
+          if-no-files-found: warn
+\t' read -r old_sha ref; do
             [[ -z "$old_sha" || -z "$ref" ]] && continue
             [[ "$ref" == *'^{}' ]] && continue
-            new_sha="$(git -C history-cleanup/repository.git rev-parse "$ref" 2>/dev/null)" || {
+            git -C history-cleanup/repository.git rev-parse "$ref" >/dev/null 2>&1 || {
               echo "::error::Ref $ref não existe após a reescrita; publicação abortada."
               exit 1
             }
-            echo "Atualizando $ref"
-            git -C history-cleanup/repository.git push \
-              "--force-with-lease=$ref:$old_sha" \
-              origin "$ref:$ref"
+            push_options+=("--force-with-lease=$ref:$old_sha")
+            refspecs+=("$ref:$ref")
           done < history-cleanup/refs-before.tsv
+
+          if [[ "${#refspecs[@]}" -eq 0 ]]; then
+            echo "::error::Nenhuma branch ou tag foi encontrada para publicação."
+            exit 1
+          fi
+          git -C history-cleanup/repository.git push "${push_options[@]}" origin "${refspecs[@]}"
 
       - name: Upload encrypted recovery bundle and audit manifest
         if: always()
