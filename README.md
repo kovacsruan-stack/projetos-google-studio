@@ -44,3 +44,7 @@ npm run dev
 # Build de produção
 npm run build
 ```
+
+## Índice da documentação
+
+Consulte o [índice em português](docs/README.md) ou o [índice em inglês](docs/README.en.md) para navegar pela estrutura, segurança de banco, validação, privacidade e relação com o repositório principal Rotina Mágica.
