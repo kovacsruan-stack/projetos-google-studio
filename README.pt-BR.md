@@ -44,3 +44,7 @@ Este projeto é desenvolvido com Vibecoding, uma abordagem de desenvolvimento as
 
 - [English](README.en.md)
 - [Português (Brasil)](README.pt-BR.md)
+
+## Índice da documentação
+
+Consulte o [índice em português](docs/README.md) ou o [índice em inglês](docs/README.en.md) para navegar pela estrutura, segurança de banco, validação, privacidade e relação com o repositório principal Rotina Mágica.
