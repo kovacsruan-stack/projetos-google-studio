@@ -17,7 +17,7 @@ Aplicação SaaS para organização lúdica e positiva de rotinas infantis com m
   - **Isolamento Multi-Tenant**: Validação estrita de sessão (`requireAuth`) por token Bearer com restrição de todas as entidades pelo `familyId` autenticado.
 - **Banco de Dados e Persistência**:
   - **Ambiente Local**: Store transacional serializado em `server/store.ts` (`data/rotina-magica-db.json`) com fila assíncrona contra concorrência.
-  - **Produção (PostgreSQL / Supabase)**: Esquema relacional pronto com chaves estrangeiras, `ON DELETE CASCADE` e índices em `db/schema.sql`.
+  - **PostgreSQL / Supabase**: `db/schema.sql` é apenas uma referência de esquema. O servidor atual ainda usa o store local em JSON; não existe adaptador PostgreSQL/Supabase conectado a `server/store.ts`. Não usar com dados reais de famílias ou crianças nem considerar pronto para produção.
 
 ---
 

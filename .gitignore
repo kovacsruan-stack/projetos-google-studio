@@ -8,3 +8,5 @@ coverage/
 !.env.example
 .playwright-cli/
 data/*.tmp
+data/*.json
+data/*.json.*
