@@ -71,3 +71,7 @@ O projeto [Rotina Mágica](https://github.com/kovacsruan-stack/rotina-magica) é
 3. Não reordene ou reescreva migrations aplicadas sem estratégia de compatibilidade.
 4. Diferencie protótipo, implementação, teste local, homologação e produção.
 5. Mantenha Vibecoding transparente; revisão, decisões, testes e responsabilidade técnica permanecem humanas.
+
+## Instruções para agentes e colaboradores
+
+Antes de alterar código, documentação ou infraestrutura, leia as [instruções do repositório](../AGENTS.md). Elas definem comandos de referência, limites de segurança, regras para arquivos gerados, critérios de validação e cuidados para mudanças estruturais.
