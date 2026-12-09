@@ -48,3 +48,7 @@ npm run build
 ## Índice da documentação
 
 Consulte o [índice em português](docs/README.md) ou o [índice em inglês](docs/README.en.md) para navegar pela estrutura, segurança de banco, validação, privacidade e relação com o repositório principal Rotina Mágica.
+
+## Instruções de desenvolvimento
+
+Antes de contribuir, leia o [AGENTS.md](AGENTS.md) e o [índice da documentação](docs/README.md). As instruções registram comandos de validação, limites de segurança e critérios para reorganizar arquivos sem quebrar o projeto.
