@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       confirmation:
-        description: 'Digite exatamente REESCREVER-HISTORICO'
+        description: "Digite exatamente REESCREVER-HISTORICO"
         required: true
         type: string
 
@@ -26,16 +26,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
       TARGET_PATH: "data/rotina-magica-db.json"
       BACKUP_PASSPHRASE: ${{ secrets.HISTORY_BACKUP_PASSPHRASE }}
+      CONFIRMATION: ${{ inputs.confirmation }}
 
     steps:
       - name: Validate inputs and backup encryption secret
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "${{ inputs.confirmation }}" = "REESCREVER-HISTORICO"
+          test "${CONFIRMATION}" = "REESCREVER-HISTORICO"
           if [[ -z "${BACKUP_PASSPHRASE}" ]]; then
             echo "::error::Configure o secret HISTORY_BACKUP_PASSPHRASE antes de executar."
             exit 1
@@ -62,7 +63,7 @@ jobs:
           git ls-remote --heads --tags "https://github.com/${GITHUB_REPOSITORY}.git" > history-cleanup/refs-before.tsv
           test -s history-cleanup/refs-before.tsv
           git clone --mirror "https://github.com/${GITHUB_REPOSITORY}.git" history-cleanup/repository.git
-          if ! git -C history-cleanup/repository.git rev-list --objects --all | grep -F " $TARGET_PATH"; then
+          if ! git -C history-cleanup/repository.git rev-list --objects --all | grep -F " ${TARGET_PATH}"; then
             echo "::error::O caminho auditado não foi encontrado no histórico; nenhuma reescrita será feita."
             exit 1
           fi
@@ -79,7 +80,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           git -C history-cleanup/repository.git filter-repo \
-            --path "$TARGET_PATH" \
+            --path "${TARGET_PATH}" \
             --invert-paths \
             --force
 
@@ -87,41 +88,28 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          if git -C history-cleanup/repository.git rev-list --objects --all | grep -F " $TARGET_PATH"; then
+          if git -C history-cleanup/repository.git rev-list --objects --all | grep -F " ${TARGET_PATH}"; then
             echo "::error::O arquivo ainda aparece em objetos alcançáveis."
             exit 1
           fi
           git -C history-cleanup/repository.git fsck --full
           git -C history-cleanup/repository.git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
 
-      - name: Publish each branch and tag with force-with-lease
+      - name: Publish branches and tags with force-with-lease
         shell: bash
         run: |
           set -Eeuo pipefail
           push_options=(--atomic)
           refspecs=()
-          while IFS=
-
-      - name: Upload encrypted recovery bundle and audit manifest
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: encrypted-history-backup-${{ github.run_id }}
-          path: |
-            history-cleanup/backup.bundle.enc
-            history-cleanup/backup.sha256
-            history-cleanup/refs-before.tsv
-          retention-days: 7
-          if-no-files-found: warn
-\t' read -r old_sha ref; do
-            [[ -z "$old_sha" || -z "$ref" ]] && continue
-            [[ "$ref" == *'^{}' ]] && continue
-            git -C history-cleanup/repository.git rev-parse "$ref" >/dev/null 2>&1 || {
-              echo "::error::Ref $ref não existe após a reescrita; publicação abortada."
+          while IFS=$'\t' read -r old_sha ref; do
+            [[ -z "${old_sha}" || -z "${ref}" ]] && continue
+            [[ "${ref}" == *'^{}' ]] && continue
+            git -C history-cleanup/repository.git rev-parse "${ref}" >/dev/null 2>&1 || {
+              echo "::error::Ref ${ref} não existe após a reescrita; publicação abortada."
               exit 1
             }
-            push_options+=("--force-with-lease=$ref:$old_sha")
-            refspecs+=("$ref:$ref")
+            push_options+=("--force-with-lease=${ref}:${old_sha}")
+            refspecs+=("${ref}:${ref}")
           done < history-cleanup/refs-before.tsv
 
           if [[ "${#refspecs[@]}" -eq 0 ]]; then
@@ -130,7 +118,7 @@ jobs:
           fi
           git -C history-cleanup/repository.git push "${push_options[@]}" origin "${refspecs[@]}"
 
-      - name: Upload encrypted recovery bundle and audit manifest
+      - name: Upload encrypted recovery bundle and ref manifest
         if: always()
         uses: actions/upload-artifact@v4
         with:
