@@ -1,4 +1,4 @@
-name: Sensitive history audit
+name: Sensitive history cleanup
 
 on:
   push:
@@ -8,98 +8,88 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: sensitive-history-audit-${{ github.repository }}
+  group: sensitive-history-cleanup-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
-  audit:
+  rewrite:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
-      - name: Checkout all reachable branches and tags
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Fetch all remote refs
-        run: |
-          git fetch --force --tags origin '+refs/heads/*:refs/remotes/origin/*'
-
-      - name: Scan reachable Git objects without printing sensitive values
+      - name: Rewrite all reachable branch and tag histories
         env:
-          TARGET_REPOSITORY: "kovacsruan-stack/projetos-google-studio"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_PATH: "data/rotina-magica-db.json"
+          EXPECTED_BRANCHES: "3"
+          REPOSITORY: "kovacsruan-stack/projetos-google-studio"
+        shell: bash
         run: |
-          python3 <<'PY'
-          import json
-          import re
-          import subprocess
-          from collections import defaultdict
+          set -Eeuo pipefail
+          set +x
 
-          repo = __import__("os").environ["TARGET_REPOSITORY"]
-          objects = subprocess.run(
-              ["git", "rev-list", "--objects", "--all"],
-              check=True, capture_output=True, text=True
-          ).stdout.splitlines()
+          REMOTE="https://github.com/${REPOSITORY}.git"
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          WORK_DIR="$(mktemp -d)"
+          REPO_DIR="$WORK_DIR/repository.git"
+          BACKUP_BUNDLE="$WORK_DIR/pre-cleanup.bundle"
+          trap 'rm -rf "$WORK_DIR"' EXIT
 
-          candidates = defaultdict(set)
-          sensitive_key = re.compile(
-              rb'"[^"]*(?:session.?token|access.?token|refresh.?token|password.?hash|'
-              rb'email|child|parent|family|birth.?date|date.?of.?birth)[^"]*"\s*:',
-              re.IGNORECASE
-          )
+          git -c http.extraheader="$AUTH_HEADER" clone --bare "$REMOTE" "$REPO_DIR"
+          cd "$REPO_DIR"
 
-          for line in objects:
-              parts = line.split(" ", 1)
-              if len(parts) != 2:
-                  continue
-              sha, path = parts
-              lower = path.lower()
-              inspect = False
+          git fetch --force --tags origin '+refs/heads/*:refs/heads/*'
+          git for-each-ref --format='%(refname)' refs/heads refs/tags | sort > "$WORK_DIR/refs.before"
+          BRANCH_COUNT="$(git for-each-ref --format='%(refname)' refs/heads | wc -l | tr -d ' ')"
+          TAG_COUNT="$(git for-each-ref --format='%(refname)' refs/tags | wc -l | tr -d ' ')"
 
-              if repo.endswith("/kovian-fitness"):
-                  inspect = lower.endswith("data-prod.sql")
-              elif repo.endswith("/projetos-google-studio"):
-                  inspect = lower.endswith(".json")
-              elif repo.endswith("/portifolio"):
-                  inspect = lower.endswith("docs/publication_readiness.md")
+          if [ "$BRANCH_COUNT" -ne "$EXPECTED_BRANCHES" ]; then
+            echo "::error::Branch count changed. Expected $EXPECTED_BRANCHES, found $BRANCH_COUNT. No refs were modified."
+            exit 1
+          fi
 
-              if not inspect:
-                  continue
+          # Local, ephemeral rollback point. No old objects are uploaded or made reachable remotely.
+          git bundle create "$BACKUP_BUNDLE" --all
+          sha256sum "$BACKUP_BUNDLE" | tee "$WORK_DIR/backup.sha256"
 
-              blob = subprocess.run(
-                  ["git", "cat-file", "blob", sha],
-                  capture_output=True
-              )
-              if blob.returncode != 0:
-                  continue
+          python3 -m pip install --disable-pip-version-check --no-input git-filter-repo
+          git filter-repo --force --path "$TARGET_PATH" --invert-paths
 
-              if repo.endswith("/projetos-google-studio"):
-                  if sensitive_key.search(blob.stdout):
-                      candidates[path].add(sha)
-              else:
-                  candidates[path].add(sha)
+          git for-each-ref --format='%(refname)' refs/heads refs/tags | sort > "$WORK_DIR/refs.after"
+          if ! diff -u "$WORK_DIR/refs.before" "$WORK_DIR/refs.after"; then
+            echo "::error::Branch/tag reference names changed during rewrite. No remote refs were modified."
+            exit 1
+          fi
 
-          lines = [
-              f"Repository: {repo}",
-              "Audit scope: all objects reachable from fetched branches and tags",
-              f"Reachable Git objects inspected: {len(objects)}",
-              f"Candidate paths: {len(candidates)}",
-              "",
-          ]
-          for path in sorted(candidates):
-              lines.append(f"{path} (matching blob versions: {len(candidates[path])})")
+          if git rev-list --objects --all | grep -F " $TARGET_PATH"; then
+            echo "::error::Target path is still reachable after rewrite. No remote refs were modified."
+            exit 1
+          fi
 
-          with open("sensitive-history-audit.txt", "w", encoding="utf-8") as f:
-              f.write("\n".join(lines) + "\n")
+          git fsck --full --no-reflogs
+          git remote remove origin || true
+          git remote add origin "$REMOTE"
 
-          print("\n".join(lines))
-          PY
+          # A single atomic receive-pack prevents a partial branch/tag update.
+          if ! git -c http.extraheader="$AUTH_HEADER" push --atomic --force origin --all --tags; then
+            echo "::error::Atomic push was rejected. GitHub refs remain unchanged."
+            exit 1
+          fi
 
-      - name: Publish report in workflow summary
-        run: |
-          cat sensitive-history-audit.txt >> "$GITHUB_STEP_SUMMARY"
-          echo "Audit report is available in this workflow run summary."
+          # Verify the remote refs after publication. If verification fails, restore the original refs atomically.
+          git fetch --force origin '+refs/heads/*:refs/verify/heads/*' '+refs/tags/*:refs/verify/tags/*'
+          if git rev-list --objects --all | grep -F " $TARGET_PATH"; then
+            echo "::error::Post-push verification found the target path. Attempting atomic rollback."
+            git fetch "$BACKUP_BUNDLE" '+refs/heads/*:refs/restore/heads/*' '+refs/tags/*:refs/restore/tags/*'
+            git -c http.extraheader="$AUTH_HEADER" push --atomic --force origin '+refs/restore/heads/*:refs/heads/*' '+refs/restore/tags/*:refs/tags/*'
+            exit 1
+          fi
+
+          echo "History rewrite and remote verification completed."
+          echo "Repository: $REPOSITORY"
+          echo "Removed historical path: $TARGET_PATH"
+          echo "Branches preserved: $BRANCH_COUNT"
+          echo "Tags preserved: $TAG_COUNT"
+          echo "Temporary rollback bundle SHA-256: $(cut -d' ' -f1 "$WORK_DIR/backup.sha256")"
